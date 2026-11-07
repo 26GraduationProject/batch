@@ -1,0 +1,27 @@
+{
+  "clusterVersion": "synthetic-k3-v1",
+  "createdAt": "2026-11-07T00:05:00Z",
+  "cutoff": "2026-11-07T00:00:00Z",
+  "k": 3,
+  "kind": "synthetic",
+  "schemaVersion": "synthetic-snapshot-v1",
+  "snapshotId": "synthetic-small-v1",
+  "sources": {
+    "feeds": {
+      "completeThrough": "2026-11-07T00:00:00Z",
+      "extractedAt": "2026-11-07T00:03:00Z",
+      "path": "feeds.json",
+      "rowCount": 12,
+      "sha256": "5b0de7dd48b02f3b61ce4959dba0aea48bb788c65c5937dc817e6160f9352712",
+      "watermarkMethod": "synthetic-fixture-v1"
+    },
+    "viewers": {
+      "completeThrough": "2026-11-07T00:00:00Z",
+      "extractedAt": "2026-11-07T00:03:00Z",
+      "path": "viewers.json",
+      "rowCount": 2,
+      "sha256": "bb1973ff64633bd6d072aa12253aac6ff0ffc31e89f33bcfca7e79f2cfe4c281",
+      "watermarkMethod": "synthetic-fixture-v1"
+    }
+  }
+}

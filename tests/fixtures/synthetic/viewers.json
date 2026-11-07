@@ -1,0 +1,16 @@
+[
+  {
+    "excludedFeedIds": [
+      "106"
+    ],
+    "excludedUserIds": [
+      "9"
+    ],
+    "userId": "1"
+  },
+  {
+    "excludedFeedIds": [],
+    "excludedUserIds": [],
+    "userId": "20"
+  }
+]

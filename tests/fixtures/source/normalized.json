@@ -1,0 +1,237 @@
+{
+  "consistencyToken": "fixture-read-20261107-v1",
+  "readAt": "2026-11-07T00:03:00Z",
+  "schemaVersion": "normalized-source-fixture-v1",
+  "sources": {
+    "feeds": {
+      "completeThrough": "2026-11-05T00:00:00Z",
+      "rows": [
+        {
+          "committedAt": "2026-11-06T12:00:00Z",
+          "occurredAt": "2026-11-06T00:00:00Z",
+          "rowId": "101",
+          "value": {
+            "assetRevision": "r1",
+            "clusterId": 0,
+            "currentAssetRevision": "r1",
+            "eligible": true,
+            "feedCreatedAt": "2026-11-06T00:00:00Z",
+            "feedId": "101",
+            "ownerUserId": "2"
+          }
+        },
+        {
+          "committedAt": "2026-11-06T12:00:00Z",
+          "occurredAt": "2026-11-05T00:00:00Z",
+          "rowId": "102",
+          "value": {
+            "assetRevision": "r1",
+            "clusterId": 0,
+            "currentAssetRevision": "r1",
+            "eligible": true,
+            "feedCreatedAt": "2026-11-05T00:00:00Z",
+            "feedId": "102",
+            "ownerUserId": "2"
+          }
+        },
+        {
+          "committedAt": "2026-11-06T12:00:00Z",
+          "occurredAt": "2026-11-04T00:00:00Z",
+          "rowId": "103",
+          "value": {
+            "assetRevision": "r1",
+            "clusterId": 0,
+            "currentAssetRevision": "r1",
+            "eligible": true,
+            "feedCreatedAt": "2026-11-04T00:00:00Z",
+            "feedId": "103",
+            "ownerUserId": "2"
+          }
+        },
+        {
+          "committedAt": "2026-11-06T12:00:00Z",
+          "occurredAt": "2026-11-06T00:00:00Z",
+          "rowId": "104",
+          "value": {
+            "assetRevision": "r1",
+            "clusterId": 1,
+            "currentAssetRevision": "r1",
+            "eligible": true,
+            "feedCreatedAt": "2026-11-06T00:00:00Z",
+            "feedId": "104",
+            "ownerUserId": "3"
+          }
+        },
+        {
+          "committedAt": "2026-11-06T12:00:00Z",
+          "occurredAt": "2026-11-06T00:00:00Z",
+          "rowId": "105",
+          "value": {
+            "assetRevision": "r1",
+            "clusterId": 2,
+            "currentAssetRevision": "r1",
+            "eligible": true,
+            "feedCreatedAt": "2026-11-06T00:00:00Z",
+            "feedId": "105",
+            "ownerUserId": "4"
+          }
+        },
+        {
+          "committedAt": "2026-11-06T12:00:00Z",
+          "occurredAt": "2026-11-06T00:00:00Z",
+          "rowId": "106",
+          "value": {
+            "assetRevision": "r1",
+            "clusterId": 0,
+            "currentAssetRevision": "r1",
+            "eligible": true,
+            "feedCreatedAt": "2026-11-06T00:00:00Z",
+            "feedId": "106",
+            "ownerUserId": "5"
+          }
+        },
+        {
+          "committedAt": "2026-11-06T12:00:00Z",
+          "occurredAt": "2026-11-06T00:00:00Z",
+          "rowId": "107",
+          "value": {
+            "assetRevision": "r1",
+            "clusterId": 1,
+            "currentAssetRevision": "r1",
+            "eligible": true,
+            "feedCreatedAt": "2026-11-06T00:00:00Z",
+            "feedId": "107",
+            "ownerUserId": "1"
+          }
+        },
+        {
+          "committedAt": "2026-11-06T12:00:00Z",
+          "occurredAt": "2026-11-05T00:00:00Z",
+          "rowId": "108",
+          "value": {
+            "assetRevision": "r1",
+            "clusterId": 2,
+            "currentAssetRevision": "r2",
+            "eligible": true,
+            "feedCreatedAt": "2026-11-05T00:00:00Z",
+            "feedId": "108",
+            "ownerUserId": "6"
+          }
+        },
+        {
+          "committedAt": "2026-11-06T12:00:00Z",
+          "occurredAt": "2026-11-05T00:00:00Z",
+          "rowId": "109",
+          "value": {
+            "assetRevision": "r1",
+            "clusterId": 1,
+            "currentAssetRevision": "r1",
+            "eligible": false,
+            "feedCreatedAt": "2026-11-05T00:00:00Z",
+            "feedId": "109",
+            "ownerUserId": "7"
+          }
+        },
+        {
+          "committedAt": "2026-11-06T12:00:00Z",
+          "occurredAt": "2026-11-03T00:00:00Z",
+          "rowId": "110",
+          "value": {
+            "assetRevision": "r1",
+            "clusterId": 0,
+            "currentAssetRevision": "r1",
+            "eligible": true,
+            "feedCreatedAt": "2026-11-03T00:00:00Z",
+            "feedId": "110",
+            "ownerUserId": "8"
+          }
+        },
+        {
+          "committedAt": "2026-11-06T12:00:00Z",
+          "occurredAt": "2026-11-04T00:00:00Z",
+          "rowId": "111",
+          "value": {
+            "assetRevision": "r1",
+            "clusterId": 2,
+            "currentAssetRevision": "r1",
+            "eligible": true,
+            "feedCreatedAt": "2026-11-04T00:00:00Z",
+            "feedId": "111",
+            "ownerUserId": "9"
+          }
+        },
+        {
+          "committedAt": "2026-11-06T12:00:00Z",
+          "occurredAt": "2026-11-04T00:00:00Z",
+          "rowId": "112",
+          "value": {
+            "assetRevision": "r1",
+            "clusterId": 1,
+            "currentAssetRevision": "r1",
+            "eligible": true,
+            "feedCreatedAt": "2026-11-04T00:00:00Z",
+            "feedId": "112",
+            "ownerUserId": "10"
+          }
+        },
+        {
+          "committedAt": "2026-11-08T00:00:00Z",
+          "occurredAt": "2026-11-06T01:00:00Z",
+          "rowId": "113",
+          "value": {
+            "assetRevision": "r1",
+            "clusterId": 0,
+            "currentAssetRevision": "r1",
+            "eligible": true,
+            "feedCreatedAt": "2026-11-06T01:00:00Z",
+            "feedId": "113",
+            "ownerUserId": "213"
+          }
+        },
+        {
+          "committedAt": "2026-11-07T00:02:00Z",
+          "occurredAt": "2026-11-07T00:00:00Z",
+          "rowId": "114",
+          "value": {
+            "assetRevision": "r1",
+            "clusterId": 0,
+            "currentAssetRevision": "r1",
+            "eligible": true,
+            "feedCreatedAt": "2026-11-07T00:00:00Z",
+            "feedId": "114",
+            "ownerUserId": "214"
+          }
+        }
+      ]
+    },
+    "viewers": {
+      "completeThrough": "2026-11-07T00:00:00Z",
+      "rows": [
+        {
+          "committedAt": "2026-11-02T00:00:00Z",
+          "occurredAt": "2026-11-01T00:00:00Z",
+          "rowId": "1",
+          "value": {
+            "excludedFeedIds": [
+              "106"
+            ],
+            "excludedUserIds": [
+              "9"
+            ],
+            "userId": "1"
+          }
+        },
+        {
+          "committedAt": "2026-11-02T00:00:00Z",
+          "occurredAt": "2026-11-01T00:00:00Z",
+          "rowId": "20",
+          "value": {
+            "excludedFeedIds": [],
+            "excludedUserIds": [],
+            "userId": "20"
+          }
+        }
+      ]
+    }
+  }
+}

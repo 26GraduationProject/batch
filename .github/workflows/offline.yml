@@ -1,0 +1,20 @@
+name: Offline core
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -v
+      - run: python -m inpose_batch validate-snapshot --snapshot tests/fixtures/synthetic/manifest.json
+      - run: python -m inpose_batch validate-bundle --bundle tests/fixtures/bundle/manifest.json --snapshot tests/fixtures/synthetic/manifest.json
+      - run: python -m inpose_batch run-offline --bundle tests/fixtures/bundle/manifest.json --snapshot tests/fixtures/synthetic/manifest.json --viewer-id 1 --limit 8 --runs-dir runs --dependency-lock requirements.lock --run-id ci-smoke
+      - run: python -m inpose_batch inspect-run --runs-dir runs --run-id ci-smoke
+      - run: python -m inpose_batch export-fixture --source tests/fixtures/source/normalized.json --output-dir artifacts/ci-export --snapshot-id ci-export --cluster-version synthetic-k3-v1 --k 3 --window-start 2026-11-01T00:00:00Z --cutoff 2026-11-07T00:00:00Z --page-size 2
+      - run: python -m inpose_batch build-preference --snapshot artifacts/ci-export/manifest.json --viewer-id 1 --output artifacts/ci-preference.json
+      - run: python -m inpose_batch select-feeds --snapshot artifacts/ci-export/manifest.json --preference artifacts/ci-preference.json --limit 8 --output artifacts/ci-selection.json

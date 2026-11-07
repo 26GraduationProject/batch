@@ -58,6 +58,7 @@ C-10의 수치 미확정은 mock·오프라인 골격·합의된 계측 구현�
 
 ### REC-002 오프라인 실행 골격과 의존성 고정
 
+- 2026-11-07 구현 현황: CPU 로컬 CLI·합성 snapshot·균등 분포 피드 baseline과 테스트 19개를 구현·검증했다. [실행 안내와 범위](offline-development.md)를 따른다. GPU 의존성 고정·실제 추론은 미완료이므로 REC-002 전체 완료로 표시하지 않는다.
 - 담당 영역: 추천 파이프라인. 선행: 없음.
 - 범위: 원본 baseline 코드 보존, package 구조, 의존lock, CLI, 합성fixture. 실험 기본 모드는 로컬 snapshot만 읽고 DB credentials를 요구하지 않는다.
 - 산출물: 재현 가능한 환경 정의, source commit 기록, `validate-snapshot`·`recommend-offline` 명령 골격. RTX 5080용 PyTorch CUDA 호환성 확인과 고정된 GPU 실행 환경.
@@ -65,6 +66,7 @@ C-10의 수치 미확정은 mock·오프라인 골격·합의된 계측 구현�
 
 ### REC-003 제한된 snapshot 추출 계약
 
+- 2026-11-07 구현 현황: 합성 manifest·reader와 PageSource 인터페이스·bounded fixture exporter를 구현했다. v2 manifest에 조회 범위·읽기 view·예산·통계를 고정하고, 같은 timestamp·PK/commit 순서 차이·늦은 commit·중복/누락 ID·watermark·부분 실패를 합성 테스트로 검증했다. [제한 추출과 선택 계약](extraction-and-selection.md)을 따른다. 실제 DB exporter·원천 SQL·로그 변환·운영 일관성은 미완료다.
 - 담당 영역: 데이터·백엔드. 선행: REC-002. 계약 조건은 위 표 참조.
 - 범위: 기존 권한과 인덱스에 맞는 bounded 추출, 시간창·페이지 크기·timeout·재시도·일관성 기록. 첫 실구현은 로컬 fixture reader와 exporter 인터페이스.
 - 산출물: snapshot manifest, 원천별 cutoff·commit/조회 시각·row count·checksum, 검토할 SQL 목록, PK 권한이 필요한 이유와 최소 범위.
@@ -73,6 +75,7 @@ C-10의 수치 미확정은 mock·오프라인 골격·합의된 계측 구현�
 
 ### REC-004 모델 bundle과 실험 run 관리
 
+- 2026-11-07 구현 현황: 로컬 bundle validator·불변 등록소·feature 버전 재사용 거절·run 성공/실패 기록과 입력/코드/lock 보존을 구현했다. 기존 19개와 신규 32개, 총 51개 테스트 통과. [bundle과 run 계약](bundles-and-runs.md)을 따른다. 학습 artifact 내부 구조·실제 추론·backend 정책 호환·DB 모델 관계는 미검증이다. GPU 검증은 사용자 요청으로 이번 진행 범위에서 제외한다.
 - 담당 영역: 추천 파이프라인. 선행: REC-002.
 - 범위: encoder·전처리·cluster·ranker·feature schema·policy 버전과 artifact hash 연결. `recModelVersion`, `recExperimentRun` 설계와 로컬 저장 adapter.
 - 산출물: manifest schema, validator, run 생성·완료·실패 기록, 배포 bundle 호환성 검사.
@@ -88,6 +91,7 @@ C-10의 수치 미확정은 mock·오프라인 골격·합의된 계측 구현�
 
 ### REC-006 기존 추천 baseline과 분포 생성 분리
 
+- 2026-11-07 구현 현황: UniformPreferenceScorer와 독립 FeedSelector, 전체 p artifact·missing 계약, 가중 top-50·정수 슬롯·부족분·동률 fixture를 구현했다. 기존 균등 결과 해시는 유지한다. exporter를 포함한 전체 테스트 78개 통과. LegacyClusterMixScorer·legacy feature·LightGBM·E0와 backend 이식은 미완료다.
 - 담당 영역: 알고리즘·백엔드. 선행: REC-002~004.
 - 범위: legacy feature→LightGBM→p 계산을 DB 없는 함수로 분리한다. 배치 출력은 사용자별 클러스터 전체 분포이며, 기존 최종 피드 선택은 오프라인 reference로 보존한다. 모델·가중치·최신순·작성자 상한을 재현 기준으로 고정한다.
 - 산출물: LegacyClusterMixScorer, p와 분포 상태 artifact, Python feed selector reference, 백엔드 이식용 fixture. 상위 50개 재정규화·정수 슬롯·부족분·섞기·동률·작성자 상한 규칙을 기록한다.

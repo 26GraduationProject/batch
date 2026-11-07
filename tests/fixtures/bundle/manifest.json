@@ -1,0 +1,54 @@
+{
+  "bundleId": "synthetic-uniform-k3-v1",
+  "cluster": {
+    "artifact": {
+      "path": "centroids.json",
+      "sha256": "444d1fae259341042ea707afef402c9d0efd1407ce3a3338c297462cc7faa937"
+    },
+    "dimension": 2,
+    "fitDatasetVersion": "synthetic-fixture-v1",
+    "k": 3,
+    "version": "synthetic-k3-v1"
+  },
+  "codeCommit": null,
+  "distributionFormat": "full-nonzero-v1",
+  "encoder": {
+    "checkpointRevision": "synthetic-v1",
+    "dimension": 2,
+    "name": "synthetic-no-encoder",
+    "preprocessVersion": "none-v1",
+    "weights": null
+  },
+  "featureSchema": {
+    "artifact": {
+      "path": "features.json",
+      "sha256": "c7f9fb20f559ef897d1c0cbd505c4d582561eee744665b25e140ef89f534250d"
+    },
+    "version": "synthetic-empty-v1"
+  },
+  "feedAiModelId": "1",
+  "inputContract": {
+    "maxInputLagSecondsBySource": {
+      "feeds": 86400,
+      "viewers": 86400
+    },
+    "requiredSources": [
+      "feeds",
+      "viewers"
+    ]
+  },
+  "kind": "rules",
+  "policyVersion": "uniform-v1",
+  "ranker": {
+    "artifact": {
+      "path": "ranker.json",
+      "sha256": "ea99874379527cfe9d4d38f8829908f0679df3e6faab9a6a4753bf4b074514dd"
+    },
+    "kind": "uniform-rule",
+    "version": "uniform-v1"
+  },
+  "schemaVersion": "local-bundle-v1",
+  "servingPolicyVersion": "synthetic-uniform-feed-v1",
+  "surface": "feed",
+  "userFeedAiModelId": "1"
+}

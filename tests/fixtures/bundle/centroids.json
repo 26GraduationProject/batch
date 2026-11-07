@@ -1,0 +1,22 @@
+{
+  "checkpointRevision": "synthetic-v1",
+  "clusterVersion": "synthetic-k3-v1",
+  "dimension": 2,
+  "encoderName": "synthetic-no-encoder",
+  "k": 3,
+  "preprocessVersion": "none-v1",
+  "values": [
+    [
+      1,
+      0
+    ],
+    [
+      0,
+      1
+    ],
+    [
+      -1,
+      0
+    ]
+  ]
+}

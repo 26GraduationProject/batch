@@ -1,0 +1,122 @@
+{
+  "fallbackReason": null,
+  "input": {
+    "clusterVersion": "synthetic-k3-v1",
+    "cutoff": "2026-11-07T00:00:00Z",
+    "k": 3,
+    "kind": "synthetic",
+    "manifestSha256": "6ff1c97a3f382973a3d80ea8efea3ccd9a1d49b2a9a5f67fb66fb938714efa0a",
+    "snapshotId": "synthetic-small-v1",
+    "sources": {
+      "feeds": {
+        "completeThrough": "2026-11-07T00:00:00Z",
+        "rowCount": 12,
+        "sha256": "5b0de7dd48b02f3b61ce4959dba0aea48bb788c65c5937dc817e6160f9352712",
+        "watermarkMethod": "synthetic-fixture-v1"
+      },
+      "viewers": {
+        "completeThrough": "2026-11-07T00:00:00Z",
+        "rowCount": 2,
+        "sha256": "bb1973ff64633bd6d072aa12253aac6ff0ffc31e89f33bcfca7e79f2cfe4c281",
+        "watermarkMethod": "synthetic-fixture-v1"
+      }
+    }
+  },
+  "items": [
+    {
+      "clusterId": 0,
+      "ownerUserId": "2",
+      "rank": 1,
+      "targetId": "101",
+      "targetType": "feed"
+    },
+    {
+      "clusterId": 1,
+      "ownerUserId": "3",
+      "rank": 2,
+      "targetId": "104",
+      "targetType": "feed"
+    },
+    {
+      "clusterId": 0,
+      "ownerUserId": "2",
+      "rank": 3,
+      "targetId": "102",
+      "targetType": "feed"
+    },
+    {
+      "clusterId": 1,
+      "ownerUserId": "10",
+      "rank": 4,
+      "targetId": "112",
+      "targetType": "feed"
+    },
+    {
+      "clusterId": 0,
+      "ownerUserId": "8",
+      "rank": 5,
+      "targetId": "110",
+      "targetType": "feed"
+    }
+  ],
+  "legacyReproduction": false,
+  "mode": "synthetic-distribution-reference",
+  "preference": {
+    "clusterVersion": "synthetic-k3-v1",
+    "confidence": 0,
+    "coordinates": [
+      {
+        "clusterId": 0,
+        "weight": 0.6
+      },
+      {
+        "clusterId": 1,
+        "weight": 0.3
+      },
+      {
+        "clusterId": 2,
+        "weight": 0.1
+      }
+    ],
+    "inputSnapshotSha256": "6ff1c97a3f382973a3d80ea8efea3ccd9a1d49b2a9a5f67fb66fb938714efa0a",
+    "k": 3,
+    "kind": "p",
+    "missingReason": null,
+    "schemaVersion": "local-preference-v1",
+    "source": "synthetic-provided",
+    "sourceCount": 0,
+    "status": "ready",
+    "userId": "1"
+  },
+  "referenceSourceCommit": "0d3c2945ea487db95f1468a22a922b8af8db3cbf",
+  "retainedMass": 1.0,
+  "schemaVersion": "offline-result-v1",
+  "selection": {
+    "maxPerOwner": 2,
+    "requestedCount": 5,
+    "rowsPerClusterLimit": 100,
+    "searchClusterCount": 3,
+    "searchedRows": 12,
+    "shortfall": 0,
+    "slots": [
+      {
+        "clusterId": 0,
+        "requested": 3,
+        "selected": 3
+      },
+      {
+        "clusterId": 1,
+        "requested": 2,
+        "selected": 2
+      },
+      {
+        "clusterId": 2,
+        "requested": 0,
+        "selected": 0
+      }
+    ]
+  },
+  "servingPolicyVersion": "synthetic-weighted-feed-v1",
+  "surface": "feed",
+  "viewerId": "1"
+}

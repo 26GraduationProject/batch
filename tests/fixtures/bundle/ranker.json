@@ -1,0 +1,11 @@
+{
+  "clusterVersion": "synthetic-k3-v1",
+  "dimension": 2,
+  "featureOrder": [],
+  "featureSchemaSha256": "c7f9fb20f559ef897d1c0cbd505c4d582561eee744665b25e140ef89f534250d",
+  "featureSchemaVersion": "synthetic-empty-v1",
+  "k": 3,
+  "kind": "uniform-rule",
+  "model": null,
+  "version": "uniform-v1"
+}

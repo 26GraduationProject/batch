@@ -1,0 +1,19 @@
+# 별도 Git 저장소로 보관한 원본 참조 코드
+/references/
+
+# 운영 데이터, 모델 및 실험 산출물
+/data/
+/artifacts/
+/runs/
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+*.egg-info/
+/build/
+/dist/
+.coverage
+.pytest_cache/

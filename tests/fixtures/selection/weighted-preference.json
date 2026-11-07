@@ -1,0 +1,27 @@
+{
+  "clusterVersion": "synthetic-k3-v1",
+  "confidence": 0,
+  "coordinates": [
+    {
+      "clusterId": 0,
+      "weight": 0.6
+    },
+    {
+      "clusterId": 1,
+      "weight": 0.3
+    },
+    {
+      "clusterId": 2,
+      "weight": 0.1
+    }
+  ],
+  "inputSnapshotSha256": "6ff1c97a3f382973a3d80ea8efea3ccd9a1d49b2a9a5f67fb66fb938714efa0a",
+  "k": 3,
+  "kind": "p",
+  "missingReason": null,
+  "schemaVersion": "local-preference-v1",
+  "source": "synthetic-provided",
+  "sourceCount": 0,
+  "status": "ready",
+  "userId": "1"
+}
