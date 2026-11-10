@@ -25,11 +25,11 @@
 
 위 신규 4개는 추천 데이터·발행·페이지 유지의 핵심 범위다. 실제 노출 피드백·실험·배치 복구를 위한 recEvent·recDelivery·recAssignment·recTask 등은 [기존 보조 모델 계획](mvp-design.md#추가-데이터-모델)에 남긴다. 이들을 이미 생성했거나 핵심 신규 4개만으로 전체 계측이 완성된 것으로 표시하지 않는다.
 
-## 제공된 DDL에서 확인한 사실
+## 현재 DDL에서 확인한 사실 (2026-11-10)
 
 - feedAiModel과 userFeedAiModel은 각각 ID·isActive·createdAt·title·content만 있다. 두 모델을 연결하는 컬럼은 없다. isActive는 enum 플래그이며 surface별 원자적 발행이나 활성 행 유일성을 보장하는 제약이 아니다.
 - feedCluster는 feedId·clusterId·feedAiModelId를 저장한다. `(feedAiModelId, feedId, clusterId)`와 `(feedAiModelId, clusterId, feedId)`는 일반 인덱스이며 UNIQUE가 아니다. feedClusterId는 매핑 행의 PK다.
-- userFeedCluster에는 userId·userFeedAiModelId·feedClusterId만 있고 weight·rank·clusterId·generationId와 조회 보조 인덱스는 없다. 제공 DDL에 FK 선언은 없으므로 feedClusterId의 실제 참조 의미는 기존 reader/writer 확인 전 단정하지 않는다.
+- userFeedCluster에는 userId·userFeedAiModelId·feedClusterId·clusterRank·ratio가 있고 `(userId, userFeedAiModelId, clusterRank)` 인덱스도 있다. ratio는 DECIMAL(6,5)다. generationId·clusterId는 없으며 FK 선언도 없다. feedClusterId의 실제 참조 의미는 reader/writer 확인 전 단정하지 않는다.
 - feedCluster.createdAt은 매핑 행의 기본 삽입 시각이다. 피드 게시 시각과 동일하다고 가정해 최신 피드 정렬에 사용하지 않는다.
 
 ## 기존 테이블 보완 계획
@@ -57,11 +57,11 @@ userFeedAiModel에는 `feedAiModelId`를 추가해 선호 모델이 사용하는
 
 ### userFeedCluster
 
-기존 userFeedClusterId PK·userId·userFeedAiModelId·createdAt을 유지하고 `generationId`, `clusterId`, `weight`, `rank`를 추가한다. 새 행은 이 네 값이 필수이며 weight는 유한한 비음수, 분포 합은 1(오차 1e-6 이내)이다. rank는 선호 클러스터 순위이며 feed 순위가 아니다. UNIQUE `(generationId, userId, clusterId)`와 `(generationId, userId, rank)`를 두고 `(generationId, userId, rank, clusterId)` 읽기 경로를 검토한다.
+기존 PK·userId·userFeedAiModelId·createdAt·clusterRank·ratio를 유지하고 `generationId`, `clusterId`를 추가한다. 논리 weight는 기존 ratio, 논리 rank는 기존 clusterRank에 대응한다. ratio를 DECIMAL(18,15)로 넓혀 작은 비중의 반올림 오차를 줄인다. 새 행은 generationId·clusterId·양수 ratio·양수 clusterRank가 필수이며 분포 합은 1(오차 1e-6 이내)이다. UNIQUE `(generationId, userId, clusterId)`와 `(generationId, userId, clusterRank)`를 둔다. 기존 generationId=NULL 행의 값·PK는 보존한다.
 
 새 p는 `(generationId → feedAiModelId, clusterId)`로 **클러스터 자체**를 가리킨다. feedClusterId를 clusterId로 이름만 바꾸거나 값을 그대로 복사하지 않는다. 특정 피드 매핑 행을 가리키는 구조로 선호 분포를 저장하지 않는다.
 
-기존 feedClusterId는 호환 기간 동안 유지하되 nullable로 바꾸고 새 p writer는 null을 기록하는 방향을 택한다. 기존 값의 의미·참조를 확인한 뒤에만 구 경로 폐기·컬럼 제거를 검토한다. 기존 데이터에 weight가 없으므로 PK 삽입 순서로 비중을 복원하거나 자동으로 균등 가중치를 부여하지 않는다. 새 분포는 확인된 모델·입력으로 재계산한다. 균등 prior가 필요하면 별도 버전 정책으로 명시한다.
+기존 feedClusterId는 호환 기간 동안 유지하되 nullable로 바꾸고 새 p writer는 null을 기록하는 방향을 택한다. 기존 값의 의미·참조를 확인한 뒤에만 구 경로 폐기·컬럼 제거를 검토한다. 기존 ratio가 있더라도 클러스터·모델 의미를 검증하지 않고 새 generation으로 자동 변환하지 않는다. PK 삽입 순서나 균등값으로 비중을 추정하지 않으며 새 분포는 확인된 모델·입력으로 재계산한다. 균등 prior가 필요하면 별도 버전 정책으로 명시한다.
 
 ## 신규 핵심 테이블
 
@@ -87,7 +87,7 @@ recList는 listId PK, viewerId, surface, generationId, servingPolicyVersion, sel
 
 1. **REC-001:** 제공된 DDL을 기준으로 기존 reader/writer·ORM, feedClusterId의 실제 의미, model isActive 사용처를 대조한다. 프로덕션 데이터 조회가 필요하면 기존 범위 승인 규칙을 따른다.
 2. **REC-004·012:** 기존 PK 보존·추가 컬럼·모델 관계·generation 제약·인덱스를 담은 migration을 작성한다. 전환기 legacy 행은 generationId가 null일 수 있지만 새 writer에는 필수다. 새 경로는 head가 지정한 generation만 조회하며 legacy 행과 혼합하지 않는다.
-3. **REC-005~007·012:** 원천과 확인된 artifact로 새 p/h·피드 매핑 artifact를 준비하고 분리된 fixture·검증 환경에서 writer를 확인한다. 공유 DB에는 다음 호환 전환을 완료하기 전 새 generation 행을 넣지 않는다. 가중치 없는 구 데이터나 숫자 ID를 임의 변환하지 않는다.
+3. **REC-005~007·012:** 원천과 확인된 artifact로 새 p/h·피드 매핑 artifact를 준비하고 분리된 fixture·검증 환경에서 writer를 확인한다. 공유 DB에는 다음 호환 전환을 완료하기 전 새 generation 행을 넣지 않는다. 구 데이터나 숫자 ID를 임의 변환하지 않는다.
 4. **REC-013:** 기존 reader를 generation 필터와 새 p 계약으로 전환하고 fixture·shadow로 검증한다. 공유 테이블의 구 reader가 modelId만으로 모든 행을 읽으면 여러 generation이 중복 반환되므로, 그 reader를 전환하거나 새 행을 배제하는 호환 필터를 준비하기 전에는 같은 테이블에 새 snapshot 행을 적재하지 않는다. 구 writer의 delete/replace도 새 행에 적용되지 않게 격리하거나 비활성화한다.
 5. **REC-012·017·018:** 호환 전환이 완료된 뒤 공유 DB의 미발행 generation에 적재하고 검증 후 head를 전환한다. 새 경로 전환·head rollback·백엔드 code rollback·기존 consumer 호환을 검증한다. 열린 목록·진행 중 요청·rollback 보존 범위가 끝나기 전 generation을 삭제하지 않는다. 구 컬럼·행 삭제는 사용처가 없음을 확인한 별도 정리 작업이다.
 

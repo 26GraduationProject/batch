@@ -91,7 +91,7 @@ ssh -N -L 8766:127.0.0.1:8766 inpose@100.123.207.27
 
 ### 현재 예시에 필요한 사진만 추가 준비
 
-기존 썸네일 캐시에 사진이 부족하면 명시적인 준비 명령으로 현재 추천 카드의 사진만 내려받을 수 있다. 대시보드 열기·새로고침은 다운로드를 시작하지 않는다.
+기존 썸네일 캐시에 사진이 부족하면 명시적인 준비 명령으로 현재 추천 카드의 사진을 우선하고 남은 예산 안에서 같은 제한 표본의 사진을 내려받을 수 있다. 대시보드 열기·새로고침은 다운로드를 시작하지 않는다.
 
 ```bash
 python -m inpose_batch prepare-preview-images \
@@ -101,4 +101,4 @@ python -m inpose_batch prepare-preview-images \
   --viewer-id 6040 --output-dir artifacts/preview-images-20261110 --trusted-cache
 ```
 
-NPZ에 저장된 해당 피드의 URL만 사용하며 Inpose의 알려진 두 CDN 호스트와 HTTPS로 제한한다. 리다이렉트도 같은 조건을 적용한다. 기본 최대 60장, 동시 4개, 요청당 15초, 파일당 5MiB, 저장 합계 60MiB다. 성공·실패 개수는 fetch-report.json, 이미지 파일·해시는 media.json에 저장한다. 이 media.json을 --media로 전달해 대시보드를 다시 시작한다. 프로필 avatar는 이 명령에서도 추정하지 않는다.
+NPZ에 저장된 해당 피드의 URL만 사용하며 Inpose의 알려진 두 CDN 호스트와 HTTPS로 제한한다. 리다이렉트도 같은 조건을 적용한다. 기본 최대 60장(--max-images로 최대 100장), 동시 4개, 요청당 15초, 파일당 5MiB, 저장 합계 60MiB다. 성공·실패 개수는 fetch-report.json, 이미지 파일·해시는 media.json에 저장한다. 이 media.json을 --media로 전달해 대시보드를 다시 시작한다. 프로필 avatar는 이 명령에서도 추정하지 않는다.

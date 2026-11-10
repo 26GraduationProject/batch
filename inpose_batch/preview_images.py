@@ -35,6 +35,9 @@ def prepare_images(ai_root, snapshot_path, context_path, viewer_id, output_dir, 
     for key in ('reciprocal','forward'):
         wanted.extend(r['representativeFeedId'] for r in result[key] if r['representativeFeedId'])
     wanted.extend(r['targetId'] for r in FeedSelector().select(snapshot,rec.preferences[viewer_id],20)['items'])
+    # Fill the remaining explicit image budget from this small frozen sample,
+    # so switching viewers can still display their cards without a network proxy.
+    wanted.extend(f["feedId"] for f in snapshot.feeds)
     wanted=list(dict.fromkeys(wanted))[:max_images]
     import numpy as np
     from .legacy.image_url import cdn_url

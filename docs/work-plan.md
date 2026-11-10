@@ -100,6 +100,8 @@ C-10의 수치 미확정은 mock·오프라인 골격·합의된 계측 구현�
 
 ### REC-007 포트폴리오 분포와 프로필 후보 계약
 
+- 2026-11-10: 로컬 h builder·후보 상한·동일 후보 E2/E3·결측·대표 피드 reference와 대시보드를 구현했다. 기존 캐시/LightGBM 기반 제한 표본 adapter도 추가했다. 현재 자격의 업무 의미·콘텐츠 중복·cohort Recall·실제 응답 성과는 별도 검증이다. [실행 안내](profile-preview.md)를 따른다.
+
 - 담당 영역: 알고리즘·백엔드. 선행: REC-005, REC-006. 계약 조건은 위 표 참조.
 - 범위: 유효 피드의 같은 clusterVersion으로 사용자별 h를 집계한다. 기존 피드 순서의 작성자 중복 제거는 E1 reference로 보존하고 운영 프로필 후보는 h의 클러스터 역조회로 전환한다. 별도 사용자 군집 모델은 만들지 않는다.
 - 산출물: PortfolioDistributionBuilder, p/h 분포 상태·sourceCount·confidence 계약, userPortfolioCluster 역조회 및 대표 피드 선택 계약, candidate 집합과 역방향 p 생성 범위. 분포의 전체 비영 좌표를 저장한다.
