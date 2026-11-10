@@ -1,6 +1,7 @@
 """Explicit, bounded image fetch for a frozen preview; never a dashboard proxy."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from io import BytesIO
 from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -40,6 +41,7 @@ def prepare_images(ai_root, snapshot_path, context_path, viewer_id, output_dir, 
     wanted.extend(f["feedId"] for f in snapshot.feeds)
     wanted=list(dict.fromkeys(wanted))[:max_images]
     import numpy as np
+    from PIL import Image, ImageOps
     from .legacy.image_url import cdn_url
     path=Path(ai_root)/'output/embeddings/ViT-SO400M-14-SigLIP2-378/saved_features_all.npz'
     with np.load(path,allow_pickle=True) as data:
@@ -55,6 +57,15 @@ def prepare_images(ai_root, snapshot_path, context_path, viewer_id, output_dir, 
             require(len(raw)<=MAX_IMAGE_BYTES,'image exceeds 5 MiB')
             require(raw.startswith(b'\xff\xd8\xff') or raw.startswith(b'\x89PNG\r\n\x1a\n')
                     or (raw.startswith(b'RIFF') and raw[8:12]==b'WEBP'),'unsupported image format')
+            # Preserve aspect ratio, correct camera orientation, omit EXIF and
+            # keep the small preview budget independent of original resolution.
+            with Image.open(BytesIO(raw)) as image:
+                require(image.width * image.height <= 30_000_000, 'image pixel budget exceeded')
+                image = ImageOps.exif_transpose(image)
+                image.thumbnail((640, 960))
+                buffer = BytesIO()
+                image.convert('RGB').save(buffer, format='JPEG', quality=82)
+                raw = buffer.getvalue()
             return fid,raw,None
         except Exception as exc:
             return fid,None,type(exc).__name__

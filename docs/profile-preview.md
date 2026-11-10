@@ -47,7 +47,7 @@ python3.12 -m inpose_batch recommend-profiles \
   --max-users 60 --trusted-cache
 ```
 
-Python 3.10 이상의 기존 환경과 numpy/lightgbm을 사용한다. 캐시 파일은 pickle 및 object-array NPZ이므로 자신이 관리하는 기존 파일에만 `--trusted-cache`를 사용한다. 없는 파일을 DB에서 가져오거나 새 모델을 다운로드하는 대체 경로는 없다. 진행 상태는 stderr, 결과 JSON은 stdout으로 나온다.
+Python 3.10 이상의 기존 환경과 numpy/lightgbm을 사용한다. 사진 준비 명령에는 기존 환경의 Pillow도 사용한다. 캐시 파일은 pickle 및 object-array NPZ이므로 자신이 관리하는 기존 파일에만 `--trusted-cache`를 사용한다. 없는 파일을 DB에서 가져오거나 새 모델을 다운로드하는 대체 경로는 없다. 진행 상태는 stderr, 결과 JSON은 stdout으로 나온다.
 
 입력은 `output/recommender/raw_cache.pkl`, `profile_cache.pkl`, SigLIP 2 NPZ, K=1000 군집 결과·중심점, `mix_k1000_v2_oct/model.txt`다. 메타데이터에 temperature가 있으면 사용하고 없으면 기존 코드처럼 1.0을 적용한다. pinned legacy feature 순서와 실제 LightGBM feature_name을 검사한다. 개인화 p는 전체 legacy feature 통계로 계산하고, 미리보기 후보는 최대 100명의 제한 표본으로 추출한다. 선택한 사용자의 유효 포트폴리오 피드는 전부 담되 로컬 파일·행 제한을 넘으면 실패한다.
 
@@ -101,4 +101,4 @@ python -m inpose_batch prepare-preview-images \
   --viewer-id 6040 --output-dir artifacts/preview-images-20261110 --trusted-cache
 ```
 
-NPZ에 저장된 해당 피드의 URL만 사용하며 Inpose의 알려진 두 CDN 호스트와 HTTPS로 제한한다. 리다이렉트도 같은 조건을 적용한다. 기본 최대 60장(--max-images로 최대 100장), 동시 4개, 요청당 15초, 파일당 5MiB, 저장 합계 60MiB다. 성공·실패 개수는 fetch-report.json, 이미지 파일·해시는 media.json에 저장한다. 이 media.json을 --media로 전달해 대시보드를 다시 시작한다. 프로필 avatar는 이 명령에서도 추정하지 않는다.
+NPZ에 저장된 해당 피드의 URL만 사용하며 Inpose의 알려진 두 CDN 호스트와 HTTPS로 제한한다. 리다이렉트도 같은 조건을 적용한다. 기본 최대 60장(--max-images로 최대 100장), 동시 4개, 요청당 15초, 원본당 5MiB·3천만 픽셀, 저장 합계 60MiB다. 비율을 유지하는 최대 640×960 JPEG 썸네일로 만들고 EXIF는 전달하지 않는다. 성공·실패 개수는 fetch-report.json, 이미지 파일·해시는 media.json에 저장한다. 이 media.json을 --media로 전달해 대시보드를 다시 시작한다. 프로필 avatar는 이 명령에서도 추정하지 않는다.
