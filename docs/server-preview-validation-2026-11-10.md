@@ -2,7 +2,7 @@
 
 ## 소스와 실행 위치
 
-로컬 프로필 구현·테스트 후 `codex/profile-offline-dashboard` 브랜치를 Git bundle로 전달하고 서버에서 clone했다. GitHub에 push하거나 PR을 만들지 않았다. 최종 실행 코드 commit은 `298491c`다.
+로컬 프로필 구현·테스트 후 `codex/profile-offline-dashboard` 브랜치를 Git bundle로 전달하고 서버에서 clone했다. 이 서버 검증 당시에는 GitHub에 push하거나 PR을 만들지 않았다. 서버 실행 코드 commit은 `298491c`다.
 
 - 서버 작업 디렉터리: `/home/inpose/Project/inpose-recommendation-preview-20261110`
 - 기존 원천: `/home/inpose/grade_project/output` (변경하지 않음)
@@ -49,11 +49,10 @@ ssh -N -L 8766:127.0.0.1:8766 inpose@100.123.207.27
 - feedAiModel, feedCluster, userFeedAiModel, userFeedCluster 존재. 신규 4개는 조회 결과에 없음.
 - 기존 PK·업무 ID는 signed INT.
 - userFeedCluster에 **clusterRank INT / ratio DECIMAL(6,5)** 및 `(userId, userFeedAiModelId, clusterRank)` 인덱스가 이미 존재. 이전 “순위·비중 컬럼 없음” 설명을 정정했다.
-- SQL 001: 신규 4개 생성, 현재 ID 타입과 모델 FK 반영.
-- SQL 002: aiWriter GRANT, 실제 DB `inpose`, account Host는 사용자가 기존 계정에 맞게 지정.
-- SQL 003: generationId·clusterId 등 추가, 기존 ratio/clusterRank 재사용과 ratio 정밀도 확대. 기존 행에 대한 임의 backfill 없음.
+- 이후 생성·보완·권한 구문을 [004_setup_recommendation_ai_writer.sql](../sql/004_setup_recommendation_ai_writer.sql) 하나로 통합했다. 신규 4개 생성, 현재 ID 타입과 모델 FK, generationId·clusterId 추가, 기존 ratio/clusterRank 재사용과 ratio 정밀도 확대를 포함한다. 기존 행에 대한 임의 backfill은 없다.
+- 권한 대상은 `'aiWriter'@'%'`다. 기존 업로더의 모델 등록·삭제·재삽입도 지원하며, 신규 generation 적재 전에는 기존 writer/reader의 generation 격리가 필요하다.
 
-어떤 DDL·GRANT·INSERT·UPDATE도 DB에서 실행하지 않았다. SQL 파일은 실제 MySQL 실행 검증 전의 검토용이다. 기존 consumer/writer 호환과 DB 발행·백엔드 연동은 후속 범위다.
+운영 DB에서 DDL·GRANT·INSERT·UPDATE를 실행하지 않았다. 통합 SQL의 격리된 MySQL 검증 범위와 결과는 [SQL 안내](../sql/README.md#검증)에 기록한다. 실제 consumer/writer 호환과 DB 발행·백엔드 연동은 후속 범위다.
 
 ## 검증 한계
 

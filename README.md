@@ -51,4 +51,4 @@ python3.12 -m inpose_batch run-offline --bundle tests/fixtures/bundle/manifest.j
 python3.12 -m inpose_batch serve-dashboard --snapshot tests/fixtures/profiles/manifest.json --context tests/fixtures/profiles/context.json --port 8765
 ```
 
-[신규 테이블·aiWriter 권한 SQL](sql/README.md)은 별도 전달용입니다. 2026-11-10 현재 스키마를 읽기 전용으로 확인했으며, userFeedCluster의 기존 `ratio`·`clusterRank`를 재사용하도록 계획을 정정했습니다. DB 변경은 실행하지 않았습니다.
+[신규 테이블·기존 컬럼 보완·aiWriter 권한 SQL](sql/README.md)은 `004_setup_recommendation_ai_writer.sql` 하나로 통합했습니다. 2026-11-10 운영 스키마를 읽기 전용으로 확인했으며, userFeedCluster의 기존 `ratio`·`clusterRank`를 재사용합니다. 격리된 MySQL 검증과 운영 적용은 구분하며, 운영 DB 변경은 실행하지 않았습니다.
