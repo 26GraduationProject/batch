@@ -52,4 +52,3 @@ def build_events(raw, window=WINDOW):
     for (u, t), ts in first.items():
         contact[(u, t)] = min(ts, first.get((t, u), ts))
     return events, contact
-

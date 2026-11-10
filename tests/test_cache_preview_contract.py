@@ -39,3 +39,12 @@ class CacheReplayContractTests(unittest.TestCase):
             m['sources']['feeds']['completeThrough']=m['cutoff']
             (root/'manifest.json').write_bytes(encode_json(m))
             with self.assertRaisesRegex(ContractError,'verified watermark'):load_snapshot(root/'manifest.json')
+
+    def test_preview_image_urls_reject_unrelated_hosts_and_credentials(self):
+        from inpose_batch.preview_images import checked_url
+        self.assertEqual(checked_url('https://dh0a0n5mb7a83.cloudfront.net/kr/app/feed/a.jpg'),
+                         'https://dh0a0n5mb7a83.cloudfront.net/kr/app/feed/a.jpg')
+        for url in ['http://127.0.0.1/x', 'https://evil.example/x',
+                    'https://user:secret@dh0a0n5mb7a83.cloudfront.net/x',
+                    'https://dh0a0n5mb7a83.cloudfront.net:8080/x']:
+            with self.assertRaises(ContractError): checked_url(url)

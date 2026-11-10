@@ -16,4 +16,3 @@ def multipliers_from_rows(rows, window=WINDOW):
         rate = (r[window] + SHRINK * overall) / (r["views"] + SHRINK)
         out[r["clusterId"]] = min(CLIP[1], max(CLIP[0], rate / overall))
     return out
-

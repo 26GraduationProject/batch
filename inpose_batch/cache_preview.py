@@ -79,6 +79,7 @@ def export_cache_preview(ai_root, output_dir, as_of, cache_timezone, viewer_id=N
     cluster_of={int(r['feedId']):int(r['clusterId']) for r in cluster_rows if r.get('feedId') is not None}
     require(all(0<=c<1000 for c in cluster_of.values()), 'cluster ID outside K=1000')
     centroids=np.load(paths['centroids'],allow_pickle=False).astype(np.float32)
+    require(np.isfinite(centroids).all(), 'non-finite centroids')
     with paths['centroidInfo'].open() as f: cluster_ids=json.load(f)['cluster_ids']
     require(centroids.shape==(1000,vectors.shape[1]) and len(set(cluster_ids))==1000
             and set(cluster_ids)==set(range(1000)), 'centroid dimension/K/IDs mismatch')

@@ -49,6 +49,14 @@ def main(argv=None):
     cache.add_argument("--viewer-id")
     cache.add_argument("--max-users", type=int, default=60)
     cache.add_argument("--trusted-cache", action="store_true")
+    images = commands.add_parser("prepare-preview-images", help="explicit bounded CDN download for preview results")
+    images.add_argument("--ai-root", required=True)
+    images.add_argument("--snapshot", required=True)
+    images.add_argument("--context", required=True)
+    images.add_argument("--viewer-id", required=True)
+    images.add_argument("--output-dir", required=True)
+    images.add_argument("--max-images", type=int, default=60)
+    images.add_argument("--trusted-cache", action="store_true")
     export = commands.add_parser("export-fixture", help="export a bounded frozen synthetic source into a new snapshot")
     export.add_argument("--source", required=True)
     export.add_argument("--output-dir", required=True)
@@ -84,7 +92,11 @@ def main(argv=None):
             profile.add_argument("--limit", type=int, default=20)
     try:
         args = parser.parse_args(argv)
-        if args.command == "export-cache-preview":
+        if args.command == "prepare-preview-images":
+            from .preview_images import prepare_images
+            result = prepare_images(args.ai_root, args.snapshot, args.context, args.viewer_id,
+                                    args.output_dir, args.trusted_cache, args.max_images)
+        elif args.command == "export-cache-preview":
             from .cache_preview import export_cache_preview
             from contextlib import redirect_stdout
             with redirect_stdout(sys.stderr):
