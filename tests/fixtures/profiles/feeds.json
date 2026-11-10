@@ -1,0 +1,173 @@
+[
+  {
+    "assetRevision": "r1",
+    "clusterId": 0,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "200",
+    "ownerUserId": "1"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 0,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "201",
+    "ownerUserId": "2"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 0,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "202",
+    "ownerUserId": "2"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 0,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "203",
+    "ownerUserId": "2"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 0,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "204",
+    "ownerUserId": "2"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 1,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "205",
+    "ownerUserId": "2"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 0,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "206",
+    "ownerUserId": "3"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 0,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "207",
+    "ownerUserId": "3"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 1,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "208",
+    "ownerUserId": "3"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 1,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "209",
+    "ownerUserId": "3"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 1,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "210",
+    "ownerUserId": "3"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 2,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "211",
+    "ownerUserId": "4"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 1,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "212",
+    "ownerUserId": "6"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 0,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "213",
+    "ownerUserId": "7"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 0,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "214",
+    "ownerUserId": "8"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 0,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "215",
+    "ownerUserId": "9"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 0,
+    "currentAssetRevision": "r1",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T00:00:00Z",
+    "feedId": "216",
+    "ownerUserId": "10"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 2,
+    "currentAssetRevision": "r2",
+    "eligible": true,
+    "feedCreatedAt": "2026-11-06T12:00:00Z",
+    "feedId": "300",
+    "ownerUserId": "3"
+  },
+  {
+    "assetRevision": "r1",
+    "clusterId": 2,
+    "currentAssetRevision": "r1",
+    "eligible": false,
+    "feedCreatedAt": "2026-11-06T13:00:00Z",
+    "feedId": "301",
+    "ownerUserId": "3"
+  }
+]

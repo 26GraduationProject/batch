@@ -12,7 +12,7 @@ def recommend(snapshot, viewer_id, limit=20):
     selected = FeedSelector().select(snapshot, preference, limit)
     # Preserve the original smoke result contract and byte-for-byte fixture output.
     return {
-        "schemaVersion": "offline-result-v1", "mode": "synthetic-rules-baseline", "surface": "feed",
+        "schemaVersion": "offline-result-v1", "mode": snapshot.manifest["kind"] + "-rules-baseline", "surface": "feed",
         "legacyReproduction": False, "referenceSourceCommit": SOURCE_COMMIT,
         "servingPolicyVersion": POLICY_VERSION, "input": snapshot.summary(), "viewerId": viewer_id,
         "preference": {key: preference[key] for key in ("status", "source", "coordinates")},
@@ -23,7 +23,7 @@ def recommend(snapshot, viewer_id, limit=20):
 def select_from_preference(snapshot, preference, limit=20):
     selected = FeedSelector().select(snapshot, preference, limit)
     return {
-        "schemaVersion": "offline-result-v1", "mode": "synthetic-distribution-reference", "surface": "feed",
+        "schemaVersion": "offline-result-v1", "mode": snapshot.manifest["kind"] + "-distribution-reference", "surface": "feed",
         "legacyReproduction": False, "referenceSourceCommit": SOURCE_COMMIT,
         "servingPolicyVersion": WEIGHTED_POLICY_VERSION, "input": snapshot.summary(),
         "viewerId": preference["userId"], "preference": preference, **selected,

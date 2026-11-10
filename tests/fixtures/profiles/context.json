@@ -1,0 +1,358 @@
+{
+  "clusterVersion": "synthetic-profile-k3-v1",
+  "inputSnapshotSha256": "b93f7b4dffcc32dcd172bcbcab3f52e92274e95035f2c451450148294dc4ee13",
+  "k": 3,
+  "preferences": [
+    {
+      "clusterVersion": "synthetic-profile-k3-v1",
+      "confidence": 0,
+      "coordinates": [
+        {
+          "clusterId": 0,
+          "weight": 0.8
+        },
+        {
+          "clusterId": 1,
+          "weight": 0.2
+        }
+      ],
+      "inputSnapshotSha256": "b93f7b4dffcc32dcd172bcbcab3f52e92274e95035f2c451450148294dc4ee13",
+      "k": 3,
+      "kind": "p",
+      "missingReason": null,
+      "schemaVersion": "local-preference-v1",
+      "source": "synthetic-example",
+      "sourceCount": 0,
+      "status": "ready",
+      "userId": "1"
+    },
+    {
+      "clusterVersion": "synthetic-profile-k3-v1",
+      "confidence": 0,
+      "coordinates": [
+        {
+          "clusterId": 1,
+          "weight": 1.0
+        }
+      ],
+      "inputSnapshotSha256": "b93f7b4dffcc32dcd172bcbcab3f52e92274e95035f2c451450148294dc4ee13",
+      "k": 3,
+      "kind": "p",
+      "missingReason": null,
+      "schemaVersion": "local-preference-v1",
+      "source": "synthetic-example",
+      "sourceCount": 0,
+      "status": "ready",
+      "userId": "2"
+    },
+    {
+      "clusterVersion": "synthetic-profile-k3-v1",
+      "confidence": 0,
+      "coordinates": [
+        {
+          "clusterId": 0,
+          "weight": 1.0
+        }
+      ],
+      "inputSnapshotSha256": "b93f7b4dffcc32dcd172bcbcab3f52e92274e95035f2c451450148294dc4ee13",
+      "k": 3,
+      "kind": "p",
+      "missingReason": null,
+      "schemaVersion": "local-preference-v1",
+      "source": "synthetic-example",
+      "sourceCount": 0,
+      "status": "ready",
+      "userId": "3"
+    },
+    {
+      "clusterVersion": "synthetic-profile-k3-v1",
+      "confidence": 0,
+      "coordinates": [
+        {
+          "clusterId": 0,
+          "weight": 1.0
+        }
+      ],
+      "inputSnapshotSha256": "b93f7b4dffcc32dcd172bcbcab3f52e92274e95035f2c451450148294dc4ee13",
+      "k": 3,
+      "kind": "p",
+      "missingReason": null,
+      "schemaVersion": "local-preference-v1",
+      "source": "synthetic-example",
+      "sourceCount": 0,
+      "status": "ready",
+      "userId": "4"
+    },
+    {
+      "clusterVersion": "synthetic-profile-k3-v1",
+      "confidence": 0,
+      "coordinates": [
+        {
+          "clusterId": 0,
+          "weight": 1.0
+        }
+      ],
+      "inputSnapshotSha256": "b93f7b4dffcc32dcd172bcbcab3f52e92274e95035f2c451450148294dc4ee13",
+      "k": 3,
+      "kind": "p",
+      "missingReason": null,
+      "schemaVersion": "local-preference-v1",
+      "source": "synthetic-example",
+      "sourceCount": 0,
+      "status": "ready",
+      "userId": "5"
+    },
+    {
+      "clusterVersion": "synthetic-profile-k3-v1",
+      "confidence": 0,
+      "coordinates": [],
+      "inputSnapshotSha256": "b93f7b4dffcc32dcd172bcbcab3f52e92274e95035f2c451450148294dc4ee13",
+      "k": 3,
+      "kind": "p",
+      "missingReason": "no-behavior",
+      "schemaVersion": "local-preference-v1",
+      "source": "synthetic-example",
+      "sourceCount": 0,
+      "status": "missing",
+      "userId": "6"
+    },
+    {
+      "clusterVersion": "synthetic-profile-k3-v1",
+      "confidence": 0,
+      "coordinates": [
+        {
+          "clusterId": 0,
+          "weight": 1.0
+        }
+      ],
+      "inputSnapshotSha256": "b93f7b4dffcc32dcd172bcbcab3f52e92274e95035f2c451450148294dc4ee13",
+      "k": 3,
+      "kind": "p",
+      "missingReason": null,
+      "schemaVersion": "local-preference-v1",
+      "source": "synthetic-example",
+      "sourceCount": 0,
+      "status": "ready",
+      "userId": "7"
+    },
+    {
+      "clusterVersion": "synthetic-profile-k3-v1",
+      "confidence": 0,
+      "coordinates": [
+        {
+          "clusterId": 0,
+          "weight": 1.0
+        }
+      ],
+      "inputSnapshotSha256": "b93f7b4dffcc32dcd172bcbcab3f52e92274e95035f2c451450148294dc4ee13",
+      "k": 3,
+      "kind": "p",
+      "missingReason": null,
+      "schemaVersion": "local-preference-v1",
+      "source": "synthetic-example",
+      "sourceCount": 0,
+      "status": "ready",
+      "userId": "8"
+    },
+    {
+      "clusterVersion": "synthetic-profile-k3-v1",
+      "confidence": 0,
+      "coordinates": [
+        {
+          "clusterId": 0,
+          "weight": 1.0
+        }
+      ],
+      "inputSnapshotSha256": "b93f7b4dffcc32dcd172bcbcab3f52e92274e95035f2c451450148294dc4ee13",
+      "k": 3,
+      "kind": "p",
+      "missingReason": null,
+      "schemaVersion": "local-preference-v1",
+      "source": "synthetic-example",
+      "sourceCount": 0,
+      "status": "ready",
+      "userId": "9"
+    },
+    {
+      "clusterVersion": "synthetic-profile-k3-v1",
+      "confidence": 0,
+      "coordinates": [
+        {
+          "clusterId": 0,
+          "weight": 1.0
+        }
+      ],
+      "inputSnapshotSha256": "b93f7b4dffcc32dcd172bcbcab3f52e92274e95035f2c451450148294dc4ee13",
+      "k": 3,
+      "kind": "p",
+      "missingReason": null,
+      "schemaVersion": "local-preference-v1",
+      "source": "synthetic-example",
+      "sourceCount": 0,
+      "status": "ready",
+      "userId": "10"
+    },
+    {
+      "clusterVersion": "synthetic-profile-k3-v1",
+      "confidence": 0,
+      "coordinates": [],
+      "inputSnapshotSha256": "b93f7b4dffcc32dcd172bcbcab3f52e92274e95035f2c451450148294dc4ee13",
+      "k": 3,
+      "kind": "p",
+      "missingReason": "no-behavior",
+      "schemaVersion": "local-preference-v1",
+      "source": "synthetic-example",
+      "sourceCount": 0,
+      "status": "missing",
+      "userId": "11"
+    }
+  ],
+  "schemaVersion": "synthetic-profile-context-v1",
+  "users": [
+    {
+      "areaIds": [
+        "1"
+      ],
+      "eligible": true,
+      "excludedUserIds": [],
+      "fieldIds": [
+        "1"
+      ],
+      "languageId": "1",
+      "type": "photo",
+      "userId": "1"
+    },
+    {
+      "areaIds": [
+        "1"
+      ],
+      "eligible": true,
+      "excludedUserIds": [],
+      "fieldIds": [
+        "1"
+      ],
+      "languageId": "1",
+      "type": "model",
+      "userId": "2"
+    },
+    {
+      "areaIds": [
+        "1"
+      ],
+      "eligible": true,
+      "excludedUserIds": [],
+      "fieldIds": [
+        "1"
+      ],
+      "languageId": "1",
+      "type": "model",
+      "userId": "3"
+    },
+    {
+      "areaIds": [
+        "1"
+      ],
+      "eligible": true,
+      "excludedUserIds": [],
+      "fieldIds": [
+        "2"
+      ],
+      "languageId": "1",
+      "type": "model",
+      "userId": "4"
+    },
+    {
+      "areaIds": [
+        "1"
+      ],
+      "eligible": true,
+      "excludedUserIds": [],
+      "fieldIds": [
+        "1"
+      ],
+      "languageId": "1",
+      "type": "model",
+      "userId": "5"
+    },
+    {
+      "areaIds": [
+        "1"
+      ],
+      "eligible": true,
+      "excludedUserIds": [],
+      "fieldIds": [
+        "2"
+      ],
+      "languageId": "1",
+      "type": "model",
+      "userId": "6"
+    },
+    {
+      "areaIds": [
+        "1"
+      ],
+      "eligible": false,
+      "excludedUserIds": [],
+      "fieldIds": [
+        "2"
+      ],
+      "languageId": "1",
+      "type": "model",
+      "userId": "7"
+    },
+    {
+      "areaIds": [
+        "1"
+      ],
+      "eligible": true,
+      "excludedUserIds": [],
+      "fieldIds": [
+        "2"
+      ],
+      "languageId": "2",
+      "type": "model",
+      "userId": "8"
+    },
+    {
+      "areaIds": [
+        "1"
+      ],
+      "eligible": true,
+      "excludedUserIds": [],
+      "fieldIds": [
+        "2"
+      ],
+      "languageId": "1",
+      "type": "model",
+      "userId": "9"
+    },
+    {
+      "areaIds": [
+        "1"
+      ],
+      "eligible": true,
+      "excludedUserIds": [
+        "1"
+      ],
+      "fieldIds": [
+        "2"
+      ],
+      "languageId": "1",
+      "type": "model",
+      "userId": "10"
+    },
+    {
+      "areaIds": [
+        "1"
+      ],
+      "eligible": true,
+      "excludedUserIds": [],
+      "fieldIds": [
+        "1"
+      ],
+      "languageId": "1",
+      "type": "model",
+      "userId": "11"
+    }
+  ]
+}

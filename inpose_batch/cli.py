@@ -15,7 +15,7 @@ from .snapshot import load_snapshot
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Inpose local synthetic snapshot tools (no database/model access)")
+    parser = argparse.ArgumentParser(description="Inpose offline recommendation tools (no database access)")
     commands = parser.add_subparsers(dest="command", required=True)
     validate = commands.add_parser("validate-snapshot", help="validate local manifest, checksums and rows")
     validate.add_argument("--snapshot", required=True, help="local snapshot manifest JSON")
@@ -41,6 +41,14 @@ def main(argv=None):
     show = commands.add_parser("inspect-run", help="read a run and verify all recorded artifact checksums")
     show.add_argument("--runs-dir", required=True)
     show.add_argument("--run-id", required=True)
+    cache = commands.add_parser("export-cache-preview", help="bounded preview from existing trusted legacy cache; never queries DB")
+    cache.add_argument("--ai-root", required=True)
+    cache.add_argument("--output-dir", required=True)
+    cache.add_argument("--as-of", required=True, help="explicit ISO timestamp with timezone")
+    cache.add_argument("--cache-timezone", required=True, help="timezone of naive legacy timestamps")
+    cache.add_argument("--viewer-id")
+    cache.add_argument("--max-users", type=int, default=60)
+    cache.add_argument("--trusted-cache", action="store_true")
     export = commands.add_parser("export-fixture", help="export a bounded frozen synthetic source into a new snapshot")
     export.add_argument("--source", required=True)
     export.add_argument("--output-dir", required=True)
@@ -60,9 +68,44 @@ def main(argv=None):
     select.add_argument("--preference", required=True)
     select.add_argument("--limit", type=int, default=20)
     select.add_argument("--output", help="also save result to a new file, refusing overwrite")
+    for command, help_text in (("build-portfolios", "build full portfolio h distributions"),
+                               ("recommend-profiles", "compare forward and reciprocal profile ranking"),
+                               ("serve-dashboard", "serve local offline profile examples on loopback")):
+        profile = commands.add_parser(command, help=help_text)
+        profile.add_argument("--snapshot", required=True)
+        profile.add_argument("--context", required=True, help="profile eligibility and explicit p states")
+        if command == "serve-dashboard":
+            profile.add_argument("--port", type=int, default=8765)
+            profile.add_argument("--media", help="optional allowlist of local feed/profile image files")
+        else:
+            profile.add_argument("--output", help="save to a new file, refusing overwrite")
+        if command == "recommend-profiles":
+            profile.add_argument("--viewer-id", required=True)
+            profile.add_argument("--limit", type=int, default=20)
     try:
         args = parser.parse_args(argv)
-        if args.command == "export-fixture":
+        if args.command == "export-cache-preview":
+            from .cache_preview import export_cache_preview
+            from contextlib import redirect_stdout
+            with redirect_stdout(sys.stderr):
+                result = export_cache_preview(args.ai_root, args.output_dir, args.as_of, args.cache_timezone,
+                                              args.viewer_id, args.max_users, args.trusted_cache)
+        elif args.command in ("build-portfolios", "recommend-profiles", "serve-dashboard"):
+            from .profiles import PortfolioDistributionBuilder, ProfileRecommender, load_context
+            snapshot = load_snapshot(args.snapshot)
+            context, context_sha = load_context(args.context, snapshot)
+            if args.command == "serve-dashboard":
+                from .dashboard import serve
+                serve(snapshot, context, context_sha, args.port, args.media)
+                return 0
+            if args.command == "build-portfolios":
+                result = PortfolioDistributionBuilder().build(snapshot, context)
+            else:
+                result = ProfileRecommender(snapshot, context).recommend(args.viewer_id, args.limit)
+            result["profileContextSha256"] = context_sha
+            if args.output:
+                write_new(args.output, encode_json(result))
+        elif args.command == "export-fixture":
             limits = ExportLimits(**{key: getattr(args, key) for key in ExportLimits().__dict__})
             result = export_snapshot(FrozenFixtureSource(args.source), output_dir=args.output_dir,
                                      snapshot_id=args.snapshot_id, cluster_version=args.cluster_version, k=args.k,

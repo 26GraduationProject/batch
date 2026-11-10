@@ -1,0 +1,61 @@
+[
+  {
+    "excludedFeedIds": [
+      "210"
+    ],
+    "excludedUserIds": [
+      "9"
+    ],
+    "userId": "1"
+  },
+  {
+    "excludedFeedIds": [],
+    "excludedUserIds": [],
+    "userId": "2"
+  },
+  {
+    "excludedFeedIds": [],
+    "excludedUserIds": [],
+    "userId": "3"
+  },
+  {
+    "excludedFeedIds": [],
+    "excludedUserIds": [],
+    "userId": "4"
+  },
+  {
+    "excludedFeedIds": [],
+    "excludedUserIds": [],
+    "userId": "5"
+  },
+  {
+    "excludedFeedIds": [],
+    "excludedUserIds": [],
+    "userId": "6"
+  },
+  {
+    "excludedFeedIds": [],
+    "excludedUserIds": [],
+    "userId": "7"
+  },
+  {
+    "excludedFeedIds": [],
+    "excludedUserIds": [],
+    "userId": "8"
+  },
+  {
+    "excludedFeedIds": [],
+    "excludedUserIds": [],
+    "userId": "9"
+  },
+  {
+    "excludedFeedIds": [],
+    "excludedUserIds": [],
+    "userId": "10"
+  },
+  {
+    "excludedFeedIds": [],
+    "excludedUserIds": [],
+    "userId": "11"
+  }
+]

@@ -4,6 +4,10 @@
 
 구조는 `배치 → DB의 p·h·피드 매핑 → 기존 백엔드 후보 선택·정렬 → recList → 카드 응답`이다. 별도 추천 서버나 사용자별 최종 ID 목록의 사전 적재는 없다.
 
+## 2026-11-10 실제 스키마 확인으로 정정
+
+`codex-readonly`로 inpose의 SHOW CREATE TABLE과 컬럼 메타데이터를 확인했다. 서버는 MySQL 8.4.9, 기존 ID는 signed INT다. **userFeedCluster에는 이미 clusterRank INT와 ratio DECIMAL(6,5)가 있다.** 아래 11월 7일의 컬럼 부재 기록은 당시 근거이며 현재 상태를 대체하지 않는다. 논리 weight/rank를 새 물리 컬럼으로 중복 추가하지 않고 ratio/clusterRank를 재사용한다. 새 generation 경로에 필요한 generationId·clusterId를 추가하고 ratio 정밀도를 확대하는 별도 변경안을 작성했다. [생성·권한·변경 SQL](../sql/README.md)을 따른다. 실제 데이터 조회·DDL·GRANT 실행은 하지 않았다.
+
 ## 재사용과 추가 범위
 
 | 구분 | 테이블 | 결정 |

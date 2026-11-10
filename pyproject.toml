@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "inpose-batch"
 version = "0.1.0"
 description = "Offline-first Inpose recommendation batch pipeline"
-requires-python = ">=3.12"
+requires-python = ">=3.10"
 dependencies = []
 
 [project.scripts]
@@ -14,3 +14,6 @@ inpose-batch = "inpose_batch.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["inpose_batch*"]
+
+[tool.setuptools.package-data]
+inpose_batch = ["web/*.html", "web/*.css", "web/*.js"]

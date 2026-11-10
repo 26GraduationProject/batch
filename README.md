@@ -42,3 +42,13 @@ python3.12 -m inpose_batch run-offline --bundle tests/fixtures/bundle/manifest.j
 `run-offline`은 새 UUID로 실행을 기록합니다. 입력·코드·lock·결과를 보존하고 같은 run ID를 재사용하지 않습니다. 학습 모델 bundle은 파일 해시와 선언된 호환성까지만 검사하며 실제 추론 검증을 뜻하지 않습니다. [bundle과 run 계약](docs/bundles-and-runs.md)에 등록·조회 명령, 실패 처리와 구현 한계를 정리했습니다.
 
 이어서 `export-fixture`로 제한된 합성 snapshot 추출, `build-preference`로 전체 p 생성, `select-feeds`로 분포 기반 피드 선택을 실행할 수 있습니다. 기존 uniform 결과는 유지하며 가중 selector fixture를 추가했습니다. 전체 테스트는 78개입니다. [제한 추출과 선택 안내](docs/extraction-and-selection.md)에 실행 예시와 실제 원천·E0 연결의 남은 범위를 기록했습니다.
+
+## 프로필 추천 미리보기 (2026-11-10)
+
+포트폴리오 h 생성·제한 후보 검색·같은 후보의 순방향/양방향 비교와 사진 카드 대시보드를 추가했습니다. [프로필 미리보기 안내](docs/profile-preview.md)에 CLI·서버 캐시 연결·사진 manifest·검증 한계를 정리했습니다.
+
+```bash
+python3.12 -m inpose_batch serve-dashboard --snapshot tests/fixtures/profiles/manifest.json --context tests/fixtures/profiles/context.json --port 8765
+```
+
+[신규 테이블·aiWriter 권한 SQL](sql/README.md)은 별도 전달용입니다. 2026-11-10 현재 스키마를 읽기 전용으로 확인했으며, userFeedCluster의 기존 `ratio`·`clusterRank`를 재사용하도록 계획을 정정했습니다. DB 변경은 실행하지 않았습니다.

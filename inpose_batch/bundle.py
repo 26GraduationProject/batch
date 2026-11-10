@@ -145,6 +145,7 @@ def load_bundle(path, supported_policies=(POLICY_VERSION,)):
 
 
 def validate_compatibility(bundle, snapshot):
+    require(snapshot.manifest["kind"] == "synthetic", "cache replay has no verified watermark; bundle run is unsupported")
     m, s = bundle.manifest, snapshot.manifest
     require(m["cluster"]["version"] == s["clusterVersion"], "bundle/snapshot clusterVersion mismatch")
     require(m["cluster"]["k"] == s["k"], "bundle/snapshot K mismatch")

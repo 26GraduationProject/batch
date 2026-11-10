@@ -22,7 +22,7 @@ class Snapshot:
         return {
             "snapshotId": self.manifest["snapshotId"],
             "manifestSha256": self.manifest_sha256,
-            "kind": "synthetic",
+            "kind": self.manifest["kind"],
             "clusterVersion": self.manifest["clusterVersion"],
             "k": self.manifest["k"],
             "cutoff": self.manifest["cutoff"],
@@ -53,10 +53,11 @@ def load_snapshot(path):
     files = {path.name: raw}
     require(isinstance(manifest, dict), "manifest: expected object")
     version = manifest.get("schemaVersion")
-    require(version in (SCHEMA_VERSION, "synthetic-snapshot-v2"), "unsupported snapshot schemaVersion")
+    require(version in (SCHEMA_VERSION, "synthetic-snapshot-v2", "cache-replay-snapshot-v1"), "unsupported snapshot schemaVersion")
     fields(manifest, "schemaVersion snapshotId kind clusterVersion k cutoff createdAt sources" +
            (" extraction" if version == "synthetic-snapshot-v2" else ""), "manifest")
-    require(manifest["kind"] == "synthetic", "only synthetic snapshots are supported")
+    replay = version == "cache-replay-snapshot-v1"
+    require(manifest["kind"] == ("cache-replay" if replay else "synthetic"), "snapshot kind/version mismatch")
     name(manifest["snapshotId"], "snapshotId")
     name(manifest["clusterVersion"], "clusterVersion")
     integer(manifest["k"], "k", 1)
@@ -71,10 +72,15 @@ def load_snapshot(path):
         checksum(source["sha256"], f"{key}.sha256")
         integer(source["rowCount"], f"{key}.rowCount")
         require(source["rowCount"] <= MAX_ROWS, f"{key}: exceeds local row limit")
-        complete = timestamp(source["completeThrough"], f"{key}.completeThrough")
         extracted = timestamp(source["extractedAt"], f"{key}.extractedAt")
-        require(complete <= cutoff <= extracted <= created, f"{key}: invalid watermark/cutoff/extraction order")
-        require(source["watermarkMethod"] == "synthetic-fixture-v1", f"{key}: unsupported watermark method")
+        if replay:
+            require(source["completeThrough"] is None and source["watermarkMethod"] == "unverified-cache-replay",
+                    "cache replay cannot claim verified watermark")
+            require(cutoff <= extracted <= created, "invalid cache cutoff/extraction order")
+        else:
+            complete = timestamp(source["completeThrough"], f"{key}.completeThrough")
+            require(complete <= cutoff <= extracted <= created, f"{key}: invalid watermark/cutoff/extraction order")
+            require(source["watermarkMethod"] == "synthetic-fixture-v1", f"{key}: unsupported watermark method")
         target = local_file(path.parent, source["path"])
         require(target not in paths and target != path.resolve(), f"{key}: reused source path")
         paths.add(target)
