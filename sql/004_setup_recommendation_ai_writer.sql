@@ -2,15 +2,16 @@
 -- 이 파일 하나를 inpose DB 관리자 계정으로 전체 실행한다.
 -- 기존 분리 SQL을 대체하는 단일 진입점이다. 이미 적용한 ALTER는 재실행하지 않는다.
 -- aiWriter@%는 이미 존재해야 한다. 계정 생성/비밀번호 설정은 포함하지 않는다.
--- 관리자에게 DDL/REFERENCES, 아래 부여할 권한과 GRANT OPTION, CREATE ROUTINE/ALTER ROUTINE/EXECUTE,
+-- 관리자에게 DDL, 아래 부여할 권한과 GRANT OPTION, CREATE ROUTINE/ALTER ROUTINE/EXECUTE,
 -- mysql.user의 User/Host 조회 권한이 필요하다. codex-readonly/aiWriter로 실행하지 않는다.
 -- mysql CLI 또는 DELIMITER를 지원하는 SQL 클라이언트에서 실행한다. --force는 사용하지 않는다.
 --
 -- 적용 범위:
---   신규 recGeneration, userPortfolioCluster, recHead, recList 생성.
+--   신규 recommendAiGeneration, userProfileCluster, recommendAiHead, userRecommendList 생성.
 --   기존 테이블에 nullable 컬럼/인덱스 추가; ratio DECIMAL(6,5) -> DECIMAL(18,15),
 --   feedClusterId nullable 전환. 기존 PK, clusterRank, ratio 값과 인덱스는 보존한다.
 --   기존 행을 복사/삭제/재계산하지 않는다. 기존 행의 generationId는 NULL이다.
+--   외래 키는 생성하지 않는다. 참조 대상 존재·모델·surface 일치는 writer/backend에서 검사한다.
 --   이미 부여된 권한은 회수하지 않는다. 새 GRANT 대상 Host는 모두 %다.
 --
 -- 호환 검토 근거: 실제 서버 /home/inpose/grade_project의 다음 파일을 읽었다.
@@ -34,7 +35,7 @@
 --   실제 서비스 백엔드 ORM/조회 코드는 확보하지 못했으므로 호환을 확정하지 않는다.
 --
 -- 실행 전 확인은 스키마/계정 메타데이터만 읽는다. 기대 상태와 다르면 CALL에서 중단한다.
--- 신규 테이블/컬럼이 이미 있으면 중단한다. 멱등 마이그레이션이 아니며 부분 실행 뒤에는
+-- 이전 이름의 테이블 또는 신규 테이블/컬럼이 이미 있으면 중단한다. 멱등 마이그레이션이 아니며 부분 실행 뒤에는
 -- 현재 스키마를 확인해야 한다. MySQL DDL/GRANT는 전체 트랜잭션으로 롤백되지 않는다.
 -- ALTER는 테이블 재구성과 잠금을 수반할 수 있다. 운영 적용은 배치가 없는 점검 시간에 한다.
 -- 격리된 MySQL의 합성 스키마/데이터로 실행 검증한다: tests/mysql/verify_setup.py.
@@ -63,9 +64,6 @@ BEGIN
     IF VERSION() NOT LIKE '8.4.%' THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Expected MySQL 8.4.x; review this migration for your server version';
     END IF;
-    IF @@SESSION.foreign_key_checks <> 1 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Enable foreign_key_checks before running this migration';
-    END IF;
     IF NOT EXISTS (SELECT 1 FROM mysql.user WHERE User = 'aiWriter' AND Host = '%') THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Existing aiWriter@% account is required; this script does not create accounts';
     END IF;
@@ -76,7 +74,8 @@ BEGIN
     END IF;
     IF EXISTS (SELECT 1 FROM information_schema.TABLES
         WHERE TABLE_SCHEMA = 'inpose'
-          AND TABLE_NAME IN ('recGeneration', 'userPortfolioCluster', 'recHead', 'recList')) THEN
+          AND TABLE_NAME IN ('recommendAiGeneration', 'userProfileCluster', 'recommendAiHead', 'userRecommendList',
+                             'recGeneration', 'userPortfolioCluster', 'recHead', 'recList')) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'New tables already exist; stop and inspect partial or completed migration';
     END IF;
     IF (SELECT COUNT(*) FROM information_schema.COLUMNS
@@ -120,7 +119,7 @@ BEGIN
     END IF;
 
     -- 1. 신규 핵심 테이블. 기존 모델 ID는 signed INT로 참조한다.
-    CREATE TABLE `recGeneration` (
+    CREATE TABLE `recommendAiGeneration` (
         `generationId` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
         `surface` ENUM('feed_discovery', 'profile_discovery') NOT NULL,
         `feedAiModelId` INT NOT NULL,
@@ -140,19 +139,19 @@ BEGIN
         `inputFreshUntil` DATETIME(6) NULL,
         `serveUntil` DATETIME(6) NULL,
         PRIMARY KEY (`generationId`),
-        UNIQUE KEY `uq_recGeneration_surface` (`generationId`, `surface`),
-        KEY `ix_recGeneration_state` (`surface`, `status`, `createdAt`),
-        KEY `ix_recGeneration_retention` (`serveUntil`),
-        CONSTRAINT `fk_recGeneration_feedModel` FOREIGN KEY (`feedAiModelId`) REFERENCES `feedAiModel` (`feedAiModelId`),
-        CONSTRAINT `fk_recGeneration_userModel` FOREIGN KEY (`userFeedAiModelId`) REFERENCES `userFeedAiModel` (`userFeedAiModelId`),
-        CONSTRAINT `ck_recGeneration_k` CHECK (`clusterK` > 0),
-        CONSTRAINT `ck_recGeneration_input` CHECK (JSON_TYPE(`inputManifest`) = 'OBJECT'),
-        CONSTRAINT `ck_recGeneration_manifest` CHECK (
+        UNIQUE KEY `uq_recommendAiGeneration_surface` (`generationId`, `surface`),
+        KEY `ix_recommendAiGeneration_state` (`surface`, `status`, `createdAt`),
+        KEY `ix_recommendAiGeneration_retention` (`serveUntil`),
+        KEY `ix_recommendAiGeneration_feedModel` (`feedAiModelId`),
+        KEY `ix_recommendAiGeneration_userModel` (`userFeedAiModelId`),
+        CONSTRAINT `ck_recommendAiGeneration_k` CHECK (`clusterK` > 0),
+        CONSTRAINT `ck_recommendAiGeneration_input` CHECK (JSON_TYPE(`inputManifest`) = 'OBJECT'),
+        CONSTRAINT `ck_recommendAiGeneration_manifest` CHECK (
             `status` IN ('building', 'failed') OR
             (`validationManifestUri` IS NOT NULL AND `validationManifestHash` IS NOT NULL
              AND `inputFreshUntil` IS NOT NULL)
         ),
-        CONSTRAINT `ck_recGeneration_times` CHECK (
+        CONSTRAINT `ck_recommendAiGeneration_times` CHECK (
             (`status` IN ('building', 'ready', 'failed') AND `publishedAt` IS NULL AND `serveUntil` IS NULL)
             OR
             (`status` IN ('published', 'retired') AND `publishedAt` IS NOT NULL
@@ -163,7 +162,7 @@ BEGIN
         )
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-    CREATE TABLE `userPortfolioCluster` (
+    CREATE TABLE `userProfileCluster` (
         `generationId` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
         `userId` INT NOT NULL,
         `clusterId` INT UNSIGNED NOT NULL COMMENT 'Cluster coordinate, not feedClusterId',
@@ -171,16 +170,14 @@ BEGIN
         `rank` INT UNSIGNED NOT NULL,
         `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
         PRIMARY KEY (`generationId`, `userId`, `clusterId`),
-        UNIQUE KEY `uq_userPortfolioCluster_rank` (`generationId`, `userId`, `rank`),
-        KEY `ix_userPortfolioCluster_candidates` (`generationId`, `clusterId`, `weight` DESC, `userId`),
-        CONSTRAINT `fk_userPortfolioCluster_generation` FOREIGN KEY (`generationId`)
-            REFERENCES `recGeneration` (`generationId`),
-        CONSTRAINT `ck_userPortfolioCluster_weight` CHECK (`weight` > 0 AND `weight` <= 1),
-        CONSTRAINT `ck_userPortfolioCluster_rank` CHECK (`rank` > 0),
-        CONSTRAINT `ck_userPortfolioCluster_user` CHECK (`userId` > 0)
+        UNIQUE KEY `uq_userProfileCluster_rank` (`generationId`, `userId`, `rank`),
+        KEY `ix_userProfileCluster_candidates` (`generationId`, `clusterId`, `weight` DESC, `userId`),
+        CONSTRAINT `ck_userProfileCluster_weight` CHECK (`weight` > 0 AND `weight` <= 1),
+        CONSTRAINT `ck_userProfileCluster_rank` CHECK (`rank` > 0),
+        CONSTRAINT `ck_userProfileCluster_user` CHECK (`userId` > 0)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-    CREATE TABLE `recHead` (
+    CREATE TABLE `recommendAiHead` (
         `surface` ENUM('feed_discovery', 'profile_discovery') NOT NULL,
         `experimentKey` VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'default',
         `experimentArm` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'control',
@@ -188,17 +185,15 @@ BEGIN
         `revision` BIGINT UNSIGNED NOT NULL DEFAULT 1 COMMENT 'Application CAS token',
         `updatedAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
         PRIMARY KEY (`surface`, `experimentKey`, `experimentArm`),
-        KEY `ix_recHead_generation_surface` (`generationId`, `surface`),
-        CONSTRAINT `fk_recHead_generation_surface` FOREIGN KEY (`generationId`, `surface`)
-            REFERENCES `recGeneration` (`generationId`, `surface`),
-        CONSTRAINT `ck_recHead_revision` CHECK (`revision` > 0),
-        CONSTRAINT `ck_recHead_experiment` CHECK (
+        KEY `ix_recommendAiHead_generation_surface` (`generationId`, `surface`),
+        CONSTRAINT `ck_recommendAiHead_revision` CHECK (`revision` > 0),
+        CONSTRAINT `ck_recommendAiHead_experiment` CHECK (
             CHAR_LENGTH(`experimentKey`) > 0 AND CHAR_LENGTH(`experimentArm`) > 0
             AND (`experimentKey` <> 'default' OR `experimentArm` = 'control')
         )
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-    CREATE TABLE `recList` (
+    CREATE TABLE `userRecommendList` (
         `listId` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
         `viewerId` INT NOT NULL,
         `surface` ENUM('feed_discovery', 'profile_discovery') NOT NULL,
@@ -215,22 +210,20 @@ BEGIN
         `createdAt` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
         `expiresAt` DATETIME(6) NOT NULL,
         PRIMARY KEY (`listId`),
-        KEY `ix_recList_viewer` (`viewerId`, `surface`, `createdAt` DESC),
-        KEY `ix_recList_expiry` (`expiresAt`),
-        KEY `ix_recList_generation_surface` (`generationId`, `surface`),
-        CONSTRAINT `fk_recList_generation_surface` FOREIGN KEY (`generationId`, `surface`)
-            REFERENCES `recGeneration` (`generationId`, `surface`),
-        CONSTRAINT `ck_recList_viewer` CHECK (`viewerId` > 0),
-        CONSTRAINT `ck_recList_context` CHECK (JSON_TYPE(`selectionContext`) = 'OBJECT'),
-        CONSTRAINT `ck_recList_items` CHECK (JSON_TYPE(`items`) = 'ARRAY' AND JSON_LENGTH(`items`) <= 500),
-        CONSTRAINT `ck_recList_expiry` CHECK (
+        KEY `ix_userRecommendList_viewer` (`viewerId`, `surface`, `createdAt` DESC),
+        KEY `ix_userRecommendList_expiry` (`expiresAt`),
+        KEY `ix_userRecommendList_generation_surface` (`generationId`, `surface`),
+        CONSTRAINT `ck_userRecommendList_viewer` CHECK (`viewerId` > 0),
+        CONSTRAINT `ck_userRecommendList_context` CHECK (JSON_TYPE(`selectionContext`) = 'OBJECT'),
+        CONSTRAINT `ck_userRecommendList_items` CHECK (JSON_TYPE(`items`) = 'ARRAY' AND JSON_LENGTH(`items`) <= 500),
+        CONSTRAINT `ck_userRecommendList_expiry` CHECK (
             `createdAt` < `expiresAt` AND `expiresAt` <= DATE_ADD(`createdAt`, INTERVAL 30 MINUTE)
         ),
-        CONSTRAINT `ck_recList_assignment` CHECK (
+        CONSTRAINT `ck_userRecommendList_assignment` CHECK (
             (`experimentId` IS NULL AND `assignmentVersion` IS NULL AND `experimentArm` IS NULL)
             OR (`experimentId` IS NOT NULL AND `assignmentVersion` IS NOT NULL AND `experimentArm` IS NOT NULL)
         ),
-        CONSTRAINT `ck_recList_fallback` CHECK (
+        CONSTRAINT `ck_userRecommendList_fallback` CHECK (
             `generationId` IS NOT NULL OR (`fallbackPolicyVersion` IS NOT NULL AND `fallbackReason` IS NOT NULL)
         )
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -238,9 +231,7 @@ BEGIN
     -- 2. 기존 순위/비중 컬럼을 재사용한다. generationId=NULL인 기존 행은 제약에서 제외한다.
     ALTER TABLE `userFeedAiModel`
         ADD COLUMN `feedAiModelId` INT NULL COMMENT 'Verified cluster-model relationship; legacy rows remain NULL',
-        ADD KEY `ix_userFeedAiModel_feedModel` (`feedAiModelId`),
-        ADD CONSTRAINT `fk_userFeedAiModel_feedModel` FOREIGN KEY (`feedAiModelId`)
-            REFERENCES `feedAiModel` (`feedAiModelId`);
+        ADD KEY `ix_userFeedAiModel_feedModel` (`feedAiModelId`);
 
     ALTER TABLE `feedCluster`
         ADD COLUMN `generationId` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
@@ -250,8 +241,6 @@ BEGIN
         ADD UNIQUE KEY `uq_feedCluster_generation_feed` (`generationId`, `feedId`),
         ADD KEY `ix_feedCluster_candidates` (`generationId`, `clusterId`, `feedCreatedAt` DESC, `feedId` DESC),
         ADD KEY `ix_feedCluster_owner` (`generationId`, `ownerUserId`, `clusterId`, `feedCreatedAt` DESC, `feedId` DESC),
-        ADD CONSTRAINT `fk_feedCluster_generation` FOREIGN KEY (`generationId`)
-            REFERENCES `recGeneration` (`generationId`),
         ADD CONSTRAINT `ck_feedCluster_generation_fields` CHECK (
             `generationId` IS NULL OR
             (`ownerUserId` IS NOT NULL AND `ownerUserId` > 0 AND `feedCreatedAt` IS NOT NULL
@@ -265,8 +254,6 @@ BEGIN
         MODIFY COLUMN `ratio` DECIMAL(18,15) NOT NULL DEFAULT 0 COMMENT 'Full preference p weight; logical weight',
         ADD UNIQUE KEY `uq_userFeedCluster_generation_cluster` (`generationId`, `userId`, `clusterId`),
         ADD UNIQUE KEY `uq_userFeedCluster_generation_rank` (`generationId`, `userId`, `clusterRank`),
-        ADD CONSTRAINT `fk_userFeedCluster_generation` FOREIGN KEY (`generationId`)
-            REFERENCES `recGeneration` (`generationId`),
         ADD CONSTRAINT `ck_userFeedCluster_generation_fields` CHECK (
             `generationId` IS NULL OR
             (`clusterId` IS NOT NULL AND `clusterId` >= 0 AND `ratio` > 0 AND `ratio` <= 1
@@ -280,14 +267,14 @@ BEGIN
     GRANT SELECT, INSERT ON `inpose`.`userFeedAiModel` TO 'aiWriter'@'%';
     GRANT SELECT, INSERT, DELETE ON `inpose`.`userFeedCluster` TO 'aiWriter'@'%';
 
-    -- 신규 배치 저장 권한. recList는 기존 백엔드의 역할이므로 aiWriter에 부여하지 않는다.
-    GRANT SELECT, INSERT ON `inpose`.`userPortfolioCluster` TO 'aiWriter'@'%';
+    -- 신규 배치 저장 권한. userRecommendList는 기존 백엔드의 역할이므로 aiWriter에 부여하지 않는다.
+    GRANT SELECT, INSERT ON `inpose`.`userProfileCluster` TO 'aiWriter'@'%';
     GRANT SELECT, INSERT,
         UPDATE (`status`, `validationManifestUri`, `validationManifestHash`,
                 `validationResult`, `publishedAt`, `inputFreshUntil`, `serveUntil`)
-        ON `inpose`.`recGeneration` TO 'aiWriter'@'%';
+        ON `inpose`.`recommendAiGeneration` TO 'aiWriter'@'%';
     GRANT SELECT, INSERT, UPDATE (`generationId`, `revision`, `updatedAt`)
-        ON `inpose`.`recHead` TO 'aiWriter'@'%';
+        ON `inpose`.`recommendAiHead` TO 'aiWriter'@'%';
 
     -- 원천 user/feed/log/message 등의 읽기 권한은 기존 계정을 사용하거나 별도 검토한다.
     -- 새 모델 연결(feedAiModelId)은 새 userFeedAiModel INSERT 시 명시할 수 있다.
@@ -312,6 +299,6 @@ WHERE TABLE_SCHEMA = 'inpose'
 ORDER BY TABLE_NAME, ORDINAL_POSITION;
 
 -- 새 writer/backend 구현 시 추가로 검증할 조건:
--- 모델 관계, clusterId < K, 전체 p/h의 합 1 +/- 1e-6, 검증 manifest, 만료,
--- 발행 후 불변성, recHead revision CAS, recList.expiresAt <= generation.serveUntil,
+-- 참조 대상 존재·generation/surface 일치·모델 관계, clusterId < K, 전체 p/h의 합 1 +/- 1e-6, 검증 manifest, 만료,
+-- 발행 후 불변성, recommendAiHead revision CAS, userRecommendList.expiresAt <= generation.serveUntil,
 -- 현재 자격/차단/이미지 revision/대표 피드 소유권. 이 SQL만으로 구현되지 않는다.

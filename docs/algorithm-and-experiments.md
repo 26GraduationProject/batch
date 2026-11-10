@@ -60,7 +60,7 @@ reference 검증은 두 단계다. E0는 원본의 반올림·슬롯·후보와 
 
 ## 기존 DB 스키마와 코드 차이
 
-사용자가 제공하고 생성했다고 안내한 feedAiModel·feedCluster·userFeedAiModel·userFeedCluster를 재사용한다. feedCluster는 이미지의 클러스터 매핑, 컬럼을 보완한 userFeedCluster는 선호 p, 신규 userPortfolioCluster는 작업물 h를 담당한다. generation은 기존 모델 ID와 별개인 데이터 발행 단위다. 구 feedClusterId를 clusterId로 해석하거나 weight가 없는 기록을 모델 분포로 간주하지 않는다. [저장 스키마](storage-schema.md)의 모델 관계·manifest·전환 규칙을 따른다.
+사용자가 제공하고 생성했다고 안내한 feedAiModel·feedCluster·userFeedAiModel·userFeedCluster를 재사용한다. feedCluster는 이미지의 클러스터 매핑, 컬럼을 보완한 userFeedCluster는 선호 p, 신규 userProfileCluster는 작업물 h를 담당한다. generation은 기존 모델 ID와 별개인 데이터 발행 단위다. 구 feedClusterId를 clusterId로 해석하거나 weight가 없는 기록을 모델 분포로 간주하지 않는다. [저장 스키마](storage-schema.md)의 모델 관계·manifest·전환 규칙을 따른다.
 
 참조 코드의 user_cluster_affinity.py는 userFeedCluster에 userId·feedAiModelId·clusterId를 INSERT하고 viewer도 같은 컬럼을 SELECT한다. 제공 DDL은 userId·userFeedAiModelId·feedClusterId이므로 그대로 실행할 수 없다. 기존 upload_clusters.py의 model 단위 delete/replace와 batch_assign의 변경 처리도 새 generation 불변성에 맞춰 교체해야 한다. 참조 코드는 보존하고 새 adapter를 REC-005·012에서 작성한다.
 
@@ -160,7 +160,7 @@ R-04·07은 하나의 채택 계약으로 처리한다. 오프라인 재현 점�
 - **중단:** 권한 위반은 즉시 중단한다. 그 밖의 오류·품질 악화 중단 조건과 중간 점검 방식은 실험 계획에 미리 고정한다. 성공 여부는 반복 조회해 조기 선언하지 않는다.
 - **불확실:** 모집 종료일까지 목표 표본을 확보하지 못하거나 최종 관찰 종료 후 개선을 판단할 수 없으면 대조군을 유지하고 결과를 탐색적으로 기록한다. 같은 실험을 유리한 결과가 나올 때까지 연장하거나 자동 확대하지 않는다. 추가 검증은 새 계획으로 시작한다.
 
-배정은 `recList`의 experimentId·assignmentVersion·arm과 delivery의 listId로 추적한다. generation 없는 fallback도 배정은 유지하고 실제 제공한 fallback 정책 버전을 기록한다. 같은 arm 이름을 다른 실험에서 재사용해도 구분되어야 한다.
+배정은 `userRecommendList`의 experimentId·assignmentVersion·arm과 delivery의 listId로 추적한다. generation 없는 fallback도 배정은 유지하고 실제 제공한 fallback 정책 버전을 기록한다. 같은 arm 이름을 다른 실험에서 재사용해도 구분되어야 한다.
 
 ## 후속 실험의 범위
 

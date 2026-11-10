@@ -4,9 +4,9 @@
 
 MVP는 피드 추천과 프로필 추천 모두를 포함합니다. 배치는 사용자 선호 p·포트폴리오 h·피드 클러스터 매핑을 DB에 발행하고, 기존 백엔드가 피드 선택·프로필 후보 검색·양방향 점수·최종 정렬을 수행합니다. 실제 노출 피드백과 불변 generation 발행을 공유합니다. [API 계약 초안](recommendation-api.md)과 [계약 결정과 남은 확인 사항](open-contracts.md)을 기준으로 두 영역을 독립 출시합니다. retention boost와 푸시는 독립 플래그로 실험합니다. 원본 모델 산출물이 없어도 오프라인 계약과 서비스 계측 작업을 진행할 수 있습니다.
 
-서빙은 **예약 배치가 클러스터 분포·매핑을 DB에 발행 → 기존 백엔드가 후보 선택·정렬**하는 구조로 확정합니다. REC-012는 분포·매핑 writer·발행 명령, REC-011은 백엔드 프로필 ranker, REC-013은 피드 selector·프로필 검색·목록 API 연결, REC-017은 예약 실행과 DB·백엔드 부하 검증입니다. 사용자별 최종 추천 목록의 recItem 사전 적재는 제거하고, 첫 조회 때만 recList를 생성합니다. 별도 추천 서버 구축·배포나 서버 간 추천 호출 작업은 만들지 않습니다. 기존 목록 API 재사용을 우선하고 외부 경로·응답 변경은 기존 서비스 호환 확인 후 결정합니다.
+서빙은 **예약 배치가 클러스터 분포·매핑을 DB에 발행 → 기존 백엔드가 후보 선택·정렬**하는 구조로 확정합니다. REC-012는 분포·매핑 writer·발행 명령, REC-011은 백엔드 프로필 ranker, REC-013은 피드 selector·프로필 검색·목록 API 연결, REC-017은 예약 실행과 DB·백엔드 부하 검증입니다. 사용자별 최종 추천 목록의 recItem 사전 적재는 제거하고, 첫 조회 때만 userRecommendList를 생성합니다. 별도 추천 서버 구축·배포나 서버 간 추천 호출 작업은 만들지 않습니다. 기존 목록 API 재사용을 우선하고 외부 경로·응답 변경은 기존 서비스 호환 확인 후 결정합니다.
 
-저장 계획은 [기존 테이블 재사용 계약](storage-schema.md)을 따른다. feedAiModel·feedCluster·userFeedAiModel·userFeedCluster를 재사용하고 p 저장에 필요한 컬럼을 보완한다. 핵심 신규 테이블은 userPortfolioCluster·recGeneration·recHead·recList다. 분포 상태는 발행 manifest에서 검증하며 별도 상태 테이블은 초기 범위에서 제외한다. 계측·실험·배치 복구용 보조 모델은 해당 작업 범위로 유지한다.
+저장 계획은 [기존 테이블 재사용 계약](storage-schema.md)을 따른다. feedAiModel·feedCluster·userFeedAiModel·userFeedCluster를 재사용하고 p 저장에 필요한 컬럼을 보완한다. 핵심 신규 테이블은 userProfileCluster·recommendAiGeneration·recommendAiHead·userRecommendList다. 분포 상태는 발행 manifest에서 검증하며 별도 상태 테이블은 초기 범위에서 제외한다. 계측·실험·배치 복구용 보조 모델은 해당 작업 범위로 유지한다.
 
 ## 리뷰 후 채택 범위
 
@@ -104,7 +104,7 @@ C-10의 수치 미확정은 mock·오프라인 골격·합의된 계측 구현�
 
 - 담당 영역: 알고리즘·백엔드. 선행: REC-005, REC-006. 계약 조건은 위 표 참조.
 - 범위: 유효 피드의 같은 clusterVersion으로 사용자별 h를 집계한다. 기존 피드 순서의 작성자 중복 제거는 E1 reference로 보존하고 운영 프로필 후보는 h의 클러스터 역조회로 전환한다. 별도 사용자 군집 모델은 만들지 않는다.
-- 산출물: PortfolioDistributionBuilder, p/h 분포 상태·sourceCount·confidence 계약, userPortfolioCluster 역조회 및 대표 피드 선택 계약, candidate 집합과 역방향 p 생성 범위. 분포의 전체 비영 좌표를 저장한다.
+- 산출물: PortfolioDistributionBuilder, p/h 분포 상태·sourceCount·confidence 계약, userProfileCluster 역조회 및 대표 피드 선택 계약, candidate 집합과 역방향 p 생성 범위. 분포의 전체 비영 좌표를 저장한다.
 - 완료 기준: weight 합·중복 이미지·게시량 편향·무포트폴리오 상태를 검증한다. 후보 0명 비율·직군·신규·저활동별 coverage를 보고하고, 후보에 필요한 p/h를 예정 집합에서 누락시키지 않는다. 대표 피드는 현재 소유자·revision·자격 검사를 통과하거나 null이어야 한다.
 - 후보 변경 평가: E1 피드 작성자 후보와 새 h 역조회 후보를 별도 실험 조건으로 기록한다. E2/E3 비교에서는 동일 후보 공급 범위를 사용한다. 추가 검색 인덱스 서비스나 무제한 후보 확대는 포함하지 않는다.
 
@@ -112,10 +112,10 @@ C-10의 수치 미확정은 mock·오프라인 골격·합의된 계측 구현�
 
 - 담당 영역: 백엔드·앱·웹. 선행: REC-002. 계약 조건은 위 표 참조.
 - 범위: 양쪽 기존 목록 또는 fixture 응답에 delivery·토큰을 부착하고 실제 노출·item_open·owner_profile_open·관심 없음을 수집. 최종 추천 API 연결은 REC-013에서 수행한다.
-- 산출물: `recAssignment`, `recList`, `recDelivery`, `recEvent`, `recExclusion` 계약, 수집 endpoint, 클라이언트 visibility 계측.
+- 산출물: `recAssignment`, `userRecommendList`, `recDelivery`, `recEvent`, `recExclusion` 계약, 수집 endpoint, 클라이언트 visibility 계측.
 - 완료 기준: 미스크롤 카드는 impression이 아니며 재전송은 중복 집계하지 않는다. 클릭 선도착·오프라인 지연·토큰 변조·다른 viewer ID가 처리된다. 관심 없음은 다음 조회부터 surface·대상 범위로 적용되고 취소가 멱등적이다. userId/feedId가 같은 숫자여도 구분한다.
 - 재열기 계약: impression은 delivery·item·type별 한 번, 열기는 clientEventId별 원본 보존으로 구분한다. 실제 재열기는 새 ID, 전송 재시도는 같은 ID다. CTR용 고유 집계는 원본 저장 후 수행한다.
-- 실험 추적: 실험 활성화 전에 recAssignment와 recList의 experimentId·assignmentVersion·arm 및 generationId·servingPolicyVersion·selectionContext·fallback 정책·사유를 연결한다. 배정 후 조회 실패·무행동도 분모에서 빠지지 않고 generation 없는 fallback과 arm 재사용 실험을 복원할 수 있어야 한다.
+- 실험 추적: 실험 활성화 전에 recAssignment와 userRecommendList의 experimentId·assignmentVersion·arm 및 generationId·servingPolicyVersion·selectionContext·fallback 정책·사유를 연결한다. 배정 후 조회 실패·무행동도 분모에서 빠지지 않고 generation 없는 fallback과 arm 재사용 실험을 복원할 수 있어야 한다.
 
 ### REC-009 업무 이벤트와 성과 label
 
@@ -132,7 +132,7 @@ C-10의 수치 미확정은 mock·오프라인 골격·합의된 계측 구현�
 - 산출물: recUserDaily·recUserFeature, projector와 재집계 명령, 같은 feature snapshot에서 p·h 생성에 필요한 원천·신뢰도·결측 상태. profile은 candidate의 역방향 p도 갱신한다.
 - 완료 기준: 중간 장애 후 재처리해도 두 번 더하지 않는다. 순서가 바뀐 추가·취소와 늦은 이벤트를 처리한다. 행동이 없는 사용자와 0벡터를 처리한다. 미래 행동은 과거 snapshot에 포함되지 않는다.
 - 입력 경계: 감쇠·반복 상한 등 변경 feature는 먼저 정책 입력으로 사용한다. legacy ranker에 직접 넣지 않으며 새 schema의 연결은 REC-004·014의 검증된 bundle 등록 후에만 허용한다.
-- 첫 행동 반영: 실험 여부와 무관한 recList 최초 조회 기록·가입·행동으로 다음 viewer 집합을 구성하고 event receivedAt → 집계 → feature snapshot → generation의 시각·watermark를 연결한다. 재열기는 원본을 유지하고 CTR 고유 집계와 정책용 반복 상한을 따로 적용한다.
+- 첫 행동 반영: 실험 여부와 무관한 userRecommendList 최초 조회 기록·가입·행동으로 다음 viewer 집합을 구성하고 event receivedAt → 집계 → feature snapshot → generation의 시각·watermark를 연결한다. 재열기는 원본을 유지하고 CTR 고유 집계와 정책용 반복 상한을 따로 적용한다.
 
 ### REC-011 백엔드 양방향 점수와 cold start
 
@@ -145,7 +145,7 @@ C-10의 수치 미확정은 mock·오프라인 골격·합의된 계측 구현�
 ### REC-012 불변 클러스터 generation 적재와 발행
 
 - 담당 영역: 백엔드·배치. 선행: REC-004~006. profile 분포 발행에는 REC-007 추가. live feedback 연결에는 REC-010 추가하되 fixture writer는 먼저 구현할 수 있다. 공유 DB 실적재는 REC-013의 기존 consumer 호환 전환 후이며 writer 구현 순서와 구분한다.
-- 범위: 기존 모델 등록·feedCluster·userFeedCluster 보완, 신규 userPortfolioCluster·recGeneration·recHead, bounded writer와 불변 검증 manifest, CAS 발행·보존·정리. recList는 REC-008·013에서 생성한다. 중복 분포·매핑 테이블이나 recItem은 만들지 않는다.
+- 범위: 기존 모델 등록·feedCluster·userFeedCluster 보완, 신규 userProfileCluster·recommendAiGeneration·recommendAiHead, bounded writer와 불변 검증 manifest, CAS 발행·보존·정리. userRecommendList는 REC-008·013에서 생성한다. 중복 분포·매핑 테이블이나 recItem은 만들지 않는다.
 - 산출물: 기존 PK를 보존하는 확장 migration·모델 관계·UNIQUE/조회 인덱스, generation writer·validation manifest, publish·rollback·cleanup 명령. surface별 독립 generation은 같은 버전의 p·h·매핑과 백엔드 servingPolicyVersion을 고정한다.
 - 완료 기준: 기존 PK 보존, userFeedAiModel.feedAiModelId 및 generation의 두 모델 ID 일치를 검사한다. 중복 clusterId·rank·비정상 weight·합 오차·manifest row count 불일치·미완료 shard·clusterVersion/K 혼합·지원하지 않는 정책은 발행 실패다. 예정 viewer와 profile candidate의 ready/missing 상태가 모두 설명되어야 한다. 오래된 작업의 head 덮어쓰기와 commit 응답 유실을 처리한다.
 - 발행 게이트: REC-001의 분포·매핑 저장량과 조회 예산을 검토한다. completeThrough·inputFreshUntil·serveUntil을 검사하며 이틀 지난 입력 재발행 fixture는 거절한다. 기본 입력 지연 24시간과 publishedAt 기준 24시간을 함께 적용한다.
@@ -155,13 +155,13 @@ C-10의 수치 미확정은 mock·오프라인 골격·합의된 계측 구현�
 ### REC-013 기존 백엔드 후보 선택과 추천 조회
 
 - 담당 영역: 백엔드·알고리즘. 선행: REC-006, REC-008, REC-012. profile 후보 연결에는 REC-007, E3 활성화에는 REC-011 추가. 계약 조건은 위 표 참조.
-- 범위: 기존 목록 API에서 head를 읽어 generation을 고정하고 p·h·피드 매핑으로 후보를 선택한다. 공통 최신 자격·관심 없음 검사, bounded fallback, 카드 hydration, recList 고정, cursor·delivery 기록을 연결한다. 기존 API 경로·DTO 재사용을 우선한다.
+- 범위: 기존 목록 API에서 head를 읽어 generation을 고정하고 p·h·피드 매핑으로 후보를 선택한다. 공통 최신 자격·관심 없음 검사, bounded fallback, 카드 hydration, userRecommendList 고정, cursor·delivery 기록을 연결한다. 기존 API 경로·DTO 재사용을 우선한다.
 - REC-013-F: FeedClusterSelector 구현. p의 상위 50개 비중으로 슬롯 배분, 클러스터별 최신순·작성자 상한·부족분 보충·비율 섞기. Python reference와 동일 fixture에서 선택 결과를 비교한다.
 - REC-013-P: ProfileClusterCandidateBuilder 구현. h 역조회와 메타데이터 fallback으로 후보를 제한하고 p/h·업무 조건을 일괄 로딩한다. E2 또는 검증된 REC-011 ranker로 정렬하며 대표 피드를 선택한다. 클러스터당 사용자 쿼리는 정책 예산으로 제한하고 후보당 N+1 쿼리·전체 사용자 조인은 허용하지 않는다.
 - 산출물: surface별 selector·조회 인덱스·실행 계획·통합 검증, servingPolicyVersion 지원 목록, selectionContext 기록. 초안 GET 경로는 recommendation-api에 두며 기존 백엔드에만 구현한다.
 - 완료 기준: 검색 50클러스터·클러스터당 100행·누적 5,000행, profile 점수 후보 500명·최종 목록 500개 기본 상한과 별도 분포 로딩 예산을 검사한다. 실제 읽은 행·전송 바이트·쿼리 수·deadline을 측정해 출시 설정을 고정한다. 정상 예산 소진은 짧은 결과·남은 예산 내 fallback, 필수 DB 오류는 503이다.
-- 기존 reader 전환: isActive 및 modelId만 읽던 경로를 recHead→recGeneration→generation별 기존 테이블 조회로 연결한다. 신·구 컬럼 공존 시 consumer별 중복 결과·잘못된 clusterId 해석·매핑 시각 정렬이 없어야 한다.
-- 페이지·버전 검증: 첫 목록에서만 선택·정렬하고 다음 페이지는 recList를 사용한다. head 변경·동시 발행·분포 결측·삭제·차단·미디어 revision 변경에도 혼합 generation이나 중복이 없어야 한다. 같은 clusterId의 다른 버전 혼합을 거절한다.
+- 기존 reader 전환: isActive 및 modelId만 읽던 경로를 recommendAiHead→recommendAiGeneration→generation별 기존 테이블 조회로 연결한다. 신·구 컬럼 공존 시 consumer별 중복 결과·잘못된 clusterId 해석·매핑 시각 정렬이 없어야 한다.
+- 페이지·버전 검증: 첫 목록에서만 선택·정렬하고 다음 페이지는 userRecommendList를 사용한다. head 변경·동시 발행·분포 결측·삭제·차단·미디어 revision 변경에도 혼합 generation이나 중복이 없어야 한다. 같은 clusterId의 다른 버전 혼합을 거절한다.
 - 신규·시간·추적 검증: p 없는 viewer의 첫 세션 fallback과 다음 분포 발행 후 새 목록을 검증한다. generation 사용 목록은 min(생성+30분, serveUntil), fallback 전용은 생성+30분에 만료한다. 배정·정책·선택 근거는 delivery 보존 기간까지 유지한다. 물리 서버 중단 중에도 유효 DB 분포와 fallback이 동작한다.
 
 ### REC-014 오프라인 평가와 실험 비교
@@ -213,7 +213,7 @@ C-10의 수치 미확정은 mock·오프라인 골격·합의된 계측 구현�
 | 데이터 | 원천 의미, 허용 범위, 추출 예산, UTC·cohort 경계 |
 | 모델·정책 | 불변 p·h·매핑, clusterVersion·K·feature schema·servingPolicyVersion 호환, 결측·정규화, reference·백엔드 결과 일치 |
 | 피드백 | 실제 노출 구분, 업무 이벤트 원자성, 재열기 원본·CTR 고유 집계·최근 귀속 일치, 재전송·지연·취소 처리 |
-| API | 제한된 후보 검색·분포 로딩·양방향 계산, 현재 자격·revision, recList 페이지 고정·serveUntil, 신규 p fallback·다음 발행, 물리 서버 독립성 |
+| API | 제한된 후보 검색·분포 로딩·양방향 계산, 현재 자격·revision, userRecommendList 페이지 고정·serveUntil, 신규 p fallback·다음 발행, 물리 서버 독립성 |
 | 운영 | 부분 실패·재시작·rollback 범위, 입력 watermark·신선도, 첫 행동 반영 6시간 목표, 계산·적재·DB 부하 예산 |
 | 실험 | 주지표·보호 지표·표본·기간·판정 사전 고정, 동일 후보 조건, 미성숙 label 제외, fallback 포함 배정·정책 추적 |
 

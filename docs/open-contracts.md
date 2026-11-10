@@ -4,7 +4,7 @@
 
 핵심 채택은 R-04·07, R-05, R-08, R-11, R-13이다. API는 draft-0.4를 기준으로 한다. 원래 DTO·업무 의미·실제 트래픽·수치 예산은 아직 확인이 필요하며, 해당 항목이 남았다고 합성 fixture·mock 전체를 중단하지 않는다.
 
-사용자가 네 기존 테이블의 생성 완료를 안내했다. 기존 feedCluster·userFeedCluster를 보완해 재사용하고 신규 userPortfolioCluster·recGeneration·recHead·recList를 핵심 저장 범위로 둔다. 컬럼·인덱스 추가와 새 경로 전환은 아직 실행하지 않았으며 [저장 스키마 계약](storage-schema.md)을 따른다.
+사용자가 네 기존 테이블의 생성 완료를 안내했다. 기존 feedCluster·userFeedCluster를 보완해 재사용하고 신규 userProfileCluster·recommendAiGeneration·recommendAiHead·userRecommendList를 핵심 저장 범위로 둔다. 컬럼·인덱스 추가와 새 경로 전환은 아직 실행하지 않았으며 [저장 스키마 계약](storage-schema.md)을 따른다.
 
 검토할 API 초안은 [recommendation-api.md](recommendation-api.md), 전체 구현 단위는 [work-plan.md](work-plan.md)다. 이 문서와 API를 팀에 전달하기 위해 프로덕션 데이터 조회가 필요하지는 않다.
 
@@ -16,14 +16,14 @@
 | C-02 | 기존 API와 DTO 호환 | 공통 envelope + 기존 카드 DTO 재사용. 외부 ID 문자열, 기존 인증 재사용 | 백엔드·앱: 실제 controller, 카드 DTO, ID 직렬화, 공통 오류 형식. 가장 먼저 필요한 코드 |
 | C-03 | 영역별 노출 자격 | 본인·비정상·양방향 사용자 차단 제외. feed는 미디어·삭제·성인 접근·개별 차단 추가 검사. 프로필 대표 피드 null 허용 | 제품·백엔드: `isShowProfile`이 피드에도 적용되는지, `state`, `isAdult`, 계정 상태 enum, 차단 로직, 이미지 없는 카드 정책 |
 | C-04 | 필터의 의미 | 필터 없는 기본 조회를 우선 명세화. 필터가 필요한 출시는 기존 화면 의미와 enum 확정 후 추가 | 제품·앱·백엔드: 직군 다중 선택, 도시/광역 지역, 분야, 페이, unknown 값, 필터 변경 UX. `languageId`를 국가로 사용하지 않음 |
-| C-05 | 페이지·새로고침·fallback | 첫 조회에서 분포 기반 후보 검색·정렬 후 recList 최대 500개 고정, 페이지 기본 20·최대 50. 검색 50클러스터·각 100행·누적 5,000행, profile 점수 후보 500명. 분포 로딩량은 별도 예산. generation 포함 목록은 생성+30분과 serveUntil 중 빠른 시각, fallback 전용은 생성+30분에 만료. viewer p 없음은 viewer_missing 기존 목록 fallback, 첫 요청·수락된 첫 행동 반영은 정상 운영 6시간 목표 | 백엔드·제품: 기존 목록 정렬·인덱스, 만료 UX, refresh 중복 허용, 분포/매핑 규모 산정·검색/분포 전송/정렬 latency 예산, 첫 행동 6시간 목표 실측 |
+| C-05 | 페이지·새로고침·fallback | 첫 조회에서 분포 기반 후보 검색·정렬 후 userRecommendList 최대 500개 고정, 페이지 기본 20·최대 50. 검색 50클러스터·각 100행·누적 5,000행, profile 점수 후보 500명. 분포 로딩량은 별도 예산. generation 포함 목록은 생성+30분과 serveUntil 중 빠른 시각, fallback 전용은 생성+30분에 만료. viewer p 없음은 viewer_missing 기존 목록 fallback, 첫 요청·수락된 첫 행동 반영은 정상 운영 6시간 목표 | 백엔드·제품: 기존 목록 정렬·인덱스, 만료 UX, refresh 중복 허용, 분포/매핑 규모 산정·검색/분포 전송/정렬 latency 예산, 첫 행동 6시간 목표 실측 |
 | C-06 | 무엇을 추천 목표로 삼는가 | 주지표는 profile의 배정 viewer당 실제 답장 상대 수, feed의 배정 viewer당 고유 추천 피드 열기 수. 활동 창 7일, profile 요청 후 답장 창 7일. 기존 연락 label은 재현용 보존 | 제품·알고리즘: 업무 요청·실제 답장의 코드 정의, baseline·보호 지표 값. 피드 소비 성과를 목표로 채택하되 새 학습 label 설계는 F2에서 별도 검증 |
 | C-07 | 관심 없음과 기존 연락 상대 | 관심 없음은 surface·대상별 30일, feed는 작성자 전체 제외 안 함. 기존 연락 상대는 일단 hard exclude하지 않고 반복 감점 후보로 둠 | 제품·백엔드: 기존 대화 상대 재발견 필요성, 숨김 취소 UI, user/feed 차단 차이 |
 | C-08 | 노출·열기 정의와 재시도 | 50% 이상 연속 1초·foreground. impression 고유 저장, 열기는 clientEventId별 재열기 원본 보존·CTR에서 고유 집계. 최대 48시간 지연, 5분 미래 오차, token 7일 | 앱·분석·백엔드: visibility 구현, 오프라인 큐, 카드 일부가 가려진 상태, 프로필 대표 이미지의 별도 동작 |
 | C-09 | 업무 API context와 귀속 | 기존 업무 API에 선택적 tracking context. 두 영역의 재열기를 포함한 상대별 최근 7일 유효 열기 하나에 요청 귀속. 수락·답장은 요청 귀속 상속. view-through 끔 | 백엔드·분석·제품: 업무 endpoint 변경 위치, context 전달 경로, 7일 관찰, 늦은 이벤트 처리 |
 | C-10 | 실험과 지표 | recAssignment에 `(experimentId, viewerId)` 영속 배정, 목록에 배정 버전·arm과 generation·servingPolicyVersion·선택 근거 추적. fallback·무행동도 분모 포함. 같은 viewer의 두 surface 개인화 실험 중첩 금지. 후보 지원·푸시는 별도 | 제품·분석: baseline·트래픽으로 최소 개선폭·허용 악화폭·표본·모집 종료를 REC-014에서 고정. 미기입이면 효과 실험 시작 금지. D7/D14 날짜 경계·수신자 간 간섭 확인 |
 | C-11 | 보존·삭제·운영 실패 | 목록 후보는 cursor 수명, 배정·선택 정책 메타데이터는 delivery 추적 기간까지 보존. 진행 중 조회·열린 목록·rollback이 참조한 분포 generation 정리 금지. 배정·이벤트·dedupe는 token·관찰·재집계 기간 고려. 즉시 권한 검사 실패 또는 delivery 쓰기 실패는 503 | 백엔드·운영: 기존 보존 규칙, 탈퇴·삭제 처리, artifact 삭제, primary 위치·접속 경로, DB 부하 한도 |
-| C-12 | 배치 산출물과 발행 | 기존 userFeedCluster(p)·feedCluster와 신규 userPortfolioCluster(h), 상태 검증 manifest. userFeedAiModel.feedAiModelId 및 generation의 모델 관계 검증, 같은 generation·clusterVersion·K·servingPolicyVersion 검증, 실험별 head. 최종 typed target·rank는 기존 백엔드의 recList에 저장. 필수 원천 completeThrough 기준 입력 지연 기본 24시간과 발행 후 24시간을 모두 적용. rollback은 새 목록부터, 기존 순위 최대 30분 허용. feature 의미 변경은 schema 버전 분리 | 배치·백엔드: 필수 원천·watermark, viewer 및 candidate 분포 범위, 기존 DDL·feedClusterId 사용처·정규화·결측·인덱스·writer 스키마, 구 reader/writer 전환·백엔드 정책 호환과 code rollback, legacy feature 증거·용량 산정 |
+| C-12 | 배치 산출물과 발행 | 기존 userFeedCluster(p)·feedCluster와 신규 userProfileCluster(h), 상태 검증 manifest. userFeedAiModel.feedAiModelId 및 generation의 모델 관계 검증, 같은 generation·clusterVersion·K·servingPolicyVersion 검증, 실험별 head. 최종 typed target·rank는 기존 백엔드의 userRecommendList에 저장. 필수 원천 completeThrough 기준 입력 지연 기본 24시간과 발행 후 24시간을 모두 적용. rollback은 새 목록부터, 기존 순위 최대 30분 허용. feature 의미 변경은 schema 버전 분리 | 배치·백엔드: 필수 원천·watermark, viewer 및 candidate 분포 범위, 기존 DDL·feedClusterId 사용처·정규화·결측·인덱스·writer 스키마, 구 reader/writer 전환·백엔드 정책 호환과 code rollback, legacy feature 증거·용량 산정 |
 
 ## 무엇이 실제로 작업을 막는가
 

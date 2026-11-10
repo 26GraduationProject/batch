@@ -23,8 +23,8 @@ CREATE TABLE `feedCluster` (
     `clusterId` INT NOT NULL,
     `feedAiModelId` INT NOT NULL,
     `createdAt` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    KEY `legacy_feed_model_feed_cluster` (`feedAiModelId`,`feedId`,`clusterId`),
-    KEY `legacy_feed_model_cluster_feed` (`feedAiModelId`,`clusterId`,`feedId`)
+    KEY `feedCluster_model_feed_cluster_IDX` (`feedAiModelId`,`feedId`,`clusterId`),
+    KEY `feedCluster_model_cluster_feed_IDX` (`feedAiModelId`,`clusterId`,`feedId`)
 ) ENGINE=InnoDB;
 CREATE TABLE `userFeedCluster` (
     `userFeedClusterId` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,

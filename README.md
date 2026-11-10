@@ -2,9 +2,9 @@
 
 물리 서버 한 대에서 기존 이미지 추천 알고리즘을 재사용하고, 피드 추천·프로필 단위 양방향 추천과 공통 피드백 루프를 구현하기 위한 설계 및 작업 계획입니다.
 
-**서빙 구조는 `예약 배치 → 클러스터 분포·매핑 DB → 기존 백엔드의 후보 선택·정렬 → 앱·웹`입니다.** 피드·프로필 모두 사용자 선호 p를 저장하고, 프로필은 포트폴리오 h, 피드는 feed→cluster 매핑을 함께 사용합니다. 기존 백엔드가 피드 비율 배분·프로필 양방향 점수를 계산하고 첫 조회 결과만 recList에 고정합니다. 사용자별 최종 ID 목록을 배치에서 사전 저장하지 않으며 별도 추천 서버도 만들지 않습니다. 기존 목록 API 재사용을 우선합니다.
+**서빙 구조는 `예약 배치 → 클러스터 분포·매핑 DB → 기존 백엔드의 후보 선택·정렬 → 앱·웹`입니다.** 피드·프로필 모두 사용자 선호 p를 저장하고, 프로필은 포트폴리오 h, 피드는 feed→cluster 매핑을 함께 사용합니다. 기존 백엔드가 피드 비율 배분·프로필 양방향 점수를 계산하고 첫 조회 결과만 userRecommendList에 고정합니다. 사용자별 최종 ID 목록을 배치에서 사전 저장하지 않으며 별도 추천 서버도 만들지 않습니다. 기존 목록 API 재사용을 우선합니다.
 
-기존 feedAiModel·feedCluster·userFeedAiModel·userFeedCluster 네 테이블은 재사용합니다. userFeedCluster를 가중치 있는 p로 보완하고 userPortfolioCluster에 h를 저장합니다. 핵심 신규 테이블은 userPortfolioCluster·recGeneration·recHead·recList이며 계측·실험·배치 보조 모델은 별도 작업입니다.
+기존 feedAiModel·feedCluster·userFeedAiModel·userFeedCluster 네 테이블은 재사용합니다. userFeedCluster를 가중치 있는 p로 보완하고 userProfileCluster에 h를 저장합니다. 핵심 신규 테이블은 userProfileCluster·recommendAiGeneration·recommendAiHead·userRecommendList이며 계측·실험·배치 보조 모델은 별도 작업입니다.
 
 - [저장 스키마와 기존 테이블 재사용](docs/storage-schema.md): 제공된 DDL, 필요한 컬럼·인덱스 보완, 신규 테이블과 호환 전환 순서.
 - [프로필·피드 API 계약 초안](docs/recommendation-api.md): 두 영역의 조회, 페이지, 이벤트, 관심 없음, 성과 귀속과 내부 발행 계약.

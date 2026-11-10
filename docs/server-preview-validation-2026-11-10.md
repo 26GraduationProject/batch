@@ -49,7 +49,8 @@ ssh -N -L 8766:127.0.0.1:8766 inpose@100.123.207.27
 - feedAiModel, feedCluster, userFeedAiModel, userFeedCluster 존재. 신규 4개는 조회 결과에 없음.
 - 기존 PK·업무 ID는 signed INT.
 - userFeedCluster에 **clusterRank INT / ratio DECIMAL(6,5)** 및 `(userId, userFeedAiModelId, clusterRank)` 인덱스가 이미 존재. 이전 “순위·비중 컬럼 없음” 설명을 정정했다.
-- 이후 생성·보완·권한 구문을 [004_setup_recommendation_ai_writer.sql](../sql/004_setup_recommendation_ai_writer.sql) 하나로 통합했다. 신규 4개 생성, 현재 ID 타입과 모델 FK, generationId·clusterId 추가, 기존 ratio/clusterRank 재사용과 ratio 정밀도 확대를 포함한다. 기존 행에 대한 임의 backfill은 없다.
+- 이후 생성·보완·권한 구문을 [004_setup_recommendation_ai_writer.sql](../sql/004_setup_recommendation_ai_writer.sql) 하나로 통합했다. 신규 4개 생성, 현재 ID 타입과 모델 조회 인덱스, generationId·clusterId 추가, 기존 ratio/clusterRank 재사용과 ratio 정밀도 확대를 포함한다. 기존 행에 대한 임의 backfill은 없다.
+- 사용자 요청에 따라 신규 이름은 recommendAiGeneration·recommendAiHead·userRecommendList·userProfileCluster로 정리하고, FK 선언은 제거했다. 실제 DB에는 적용하지 않았다.
 - 권한 대상은 `'aiWriter'@'%'`다. 기존 업로더의 모델 등록·삭제·재삽입도 지원하며, 신규 generation 적재 전에는 기존 writer/reader의 generation 격리가 필요하다.
 
 운영 DB에서 DDL·GRANT·INSERT·UPDATE를 실행하지 않았다. 통합 SQL의 격리된 MySQL 검증 범위와 결과는 [SQL 안내](../sql/README.md#검증)에 기록한다. 실제 consumer/writer 호환과 DB 발행·백엔드 연동은 후속 범위다.

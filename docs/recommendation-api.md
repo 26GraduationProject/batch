@@ -22,7 +22,7 @@
 두 surface는 임베딩·이벤트 처리·발행 코드를 공유하지만 추천 목록, 활성 generation, 실험 배정, 지표를 분리한다. 피드 출시가 프로필의 양방향 모델 완료를 기다릴 필요는 없다. 프로필에서 대표 피드를 눌렀다고 피드 추천 노출이 추가된 것으로 세지 않는다.
 
 - 물리 서버의 예약 배치: p·h·피드 클러스터 매핑을 불변 generation으로 MySQL에 적재하고 검증 후 활성 포인터를 바꾼다. 최종 추천 ID 목록을 사전 저장하지 않으며 사용자 요청은 받지 않는다.
-- 기존 백엔드: 분포 기반 후보 검색, 피드 슬롯 배분·정렬, 프로필 양방향 점수, 최신 자격 검사, 카드 조회, recList 페이지 고정, fallback, delivery·추적 토큰 발급을 담당한다. 모델 추론이나 배치 서버 호출은 하지 않는다.
+- 기존 백엔드: 분포 기반 후보 검색, 피드 슬롯 배분·정렬, 프로필 양방향 점수, 최신 자격 검사, 카드 조회, userRecommendList 페이지 고정, fallback, delivery·추적 토큰 발급을 담당한다. 모델 추론이나 배치 서버 호출은 하지 않는다.
 - 앱·웹: 응답 순서를 유지하고 실제 표시·클릭을 보고한다. 클러스터나 점수로 재정렬하지 않는다.
 - 좋아요·스크랩·팔로우·메시지는 기존 업무 API를 사용한다. 추천 이벤트 API로 업무 상태를 변경하지 않는다.
 
@@ -103,7 +103,7 @@ GET /v1/recommendations/feeds?cursor=<opaque-cursor>
 
 ### 목록과 페이지 수명
 
-1. 첫 요청에서 해당 surface·실험군의 활성 generationId와 servingPolicyVersion을 한 번 읽어 고정한다. 같은 generation의 분포·매핑으로 아래 선택 정책을 실행하고 bounded fallback을 포함한 최대 500개의 **후보 ID 순서**를 recList에 저장한다. 이 수치는 초기 상한이며 규모 검증 후 조정한다.
+1. 첫 요청에서 해당 surface·실험군의 활성 generationId와 servingPolicyVersion을 한 번 읽어 고정한다. 같은 generation의 분포·매핑으로 아래 선택 정책을 실행하고 bounded fallback을 포함한 최대 500개의 **후보 ID 순서**를 userRecommendList에 저장한다. 이 수치는 초기 상한이며 규모 검증 후 조정한다.
 2. 같은 피드 또는 프로필을 중복 제거한다. feed 작성자 상한은 정책에 따른다. 목록에 포함된 것 자체는 노출이 아니다.
 3. 각 페이지에서 현재 권한·차단·삭제·관심 없음 등을 다시 검사한다. 카드 hydration은 일괄 조회한다. 전체 고정 목록 내 최대 500개까지만 스캔하므로 무제한 보충 조회가 없다.
 4. 반환할 수 없는 항목은 건너뛴다. cursor는 마지막으로 **검사한** 위치를 가리킨다. 이미 반환한 앞부분으로 돌아가지 않는다.
@@ -117,10 +117,10 @@ GET /v1/recommendations/feeds?cursor=<opaque-cursor>
 ### 기존 백엔드의 후보 선택
 
 - **피드:** viewer p의 상위 50개 클러스터를 정규화해 최대 500개 목록의 슬롯을 배분한다. 같은 generation의 feedCluster에서 최신순으로 후보를 읽고 현재 자격·차단·미디어 revision을 검사한다. baseline 작성자 상한 2개·중복 제거·부족분 재배분·비율 섞기를 적용한다. 이 선택은 페이지마다가 아니라 목록 생성 시 한 번 수행한다.
-- **프로필:** viewer p의 상위 클러스터로 userPortfolioCluster를 역조회해 제한된 사용자 후보를 얻는다. 그 후보들의 p·h와 viewer p·h를 같은 generation에서 일괄 로딩하고 순방향·역방향 내적과 채택된 협업 조건을 적용한다. E3는 유효한 양방향 값의 기하평균, 역방향 결측은 순방향 정책, 순방향도 결측이면 메타데이터 fallback이다. scoreMode를 내부에 기록한다. 후보당 쿼리·전체 사용자 쌍 비교는 금지한다.
+- **프로필:** viewer p의 상위 클러스터로 userProfileCluster를 역조회해 제한된 사용자 후보를 얻는다. 그 후보들의 p·h와 viewer p·h를 같은 generation에서 일괄 로딩하고 순방향·역방향 내적과 채택된 협업 조건을 적용한다. E3는 유효한 양방향 값의 기하평균, 역방향 결측은 순방향 정책, 순방향도 결측이면 메타데이터 fallback이다. scoreMode를 내부에 기록한다. 후보당 쿼리·전체 사용자 쌍 비교는 금지한다.
 - 검색 기본 한도는 클러스터 50개, 클러스터당 매핑 100행, 부족분·fallback 포함 누적 검색 반환행 5,000개다. 프로필 점수 계산은 최대 500명, 최종 목록도 최대 500개다. 후보 분포는 별도로 최대 `(후보 수+1) × 2 × K`행이므로 검색 LIMIT과 전송량 예산을 혼동하지 않는다. SQL 실제 스캔량·쿼리 수·deadline은 REC-001·013·017에서 측정해 출시 전에 고정한다.
 - 정상적으로 조회 예산이 소진되면 `candidate_budget_exhausted`를 기록하고 남은 예산 안의 fallback 또는 짧은 결과를 반환한다. 필수 DB·권한 검사 실패는 정상 후보 부족으로 숨기지 않고 503을 반환한다.
-- recList에는 generationId, servingPolicyVersion, 선택 시각·피드백 기준 시각·검색 예산 등 selectionContext와 최종 target·rank·source를 고정한다. 점수는 확률로 외부에 노출하지 않는다. 다음 페이지는 기존 목록의 자격 검사·hydration만 수행하며 후보 검색과 재정렬을 다시 하지 않는다.
+- userRecommendList에는 generationId, servingPolicyVersion, 선택 시각·피드백 기준 시각·검색 예산 등 selectionContext와 최종 target·rank·source를 고정한다. 점수는 확률로 외부에 노출하지 않는다. 다음 페이지는 기존 목록의 자격 검사·hydration만 수행하며 후보 검색과 재정렬을 다시 하지 않는다.
 
 세부 분포 의미·정렬·결측 규칙과 인덱스는 [추천 알고리즘](mvp-design.md#추천-알고리즘), [저장 모델](mvp-design.md#추가-데이터-모델)을 따른다. 새 generation 또는 새 피드 때문에 진행 중인 페이지 순서를 바꾸지 않는다.
 
@@ -139,7 +139,7 @@ GET /v1/recommendations/feeds?cursor=<opaque-cursor>
 
 ### 신규 사용자와 첫 행동
 
-가입 직후 generation에 선호 분포가 없는 viewer는 위 `viewer_missing` fallback으로 첫 세션을 시작한다. 요청 시 분포 생성용 모델 추론이나 가입 시 별도 generation 발행은 MVP에 도입하지 않는다. 기존 백엔드의 분포 내적·정렬은 요청 경로에서 수행한다. 첫 추천 요청은 실험 참여 여부와 무관하게 recList의 viewerId·createdAt으로 기록하고, 가입·수집된 행동과 함께 viewer를 다음 배치 대상에 포함시키는 근거로 사용한다. 다음 snapshot cutoff 이전에 수신·처리된 가입·첫 요청·행동으로 선호 분포를 갱신해 다음 generation에 포함하고, 이후 첫 목록 요청에서 백엔드가 새 분포로 대상을 선택한다. 행동이 없으면 cold start 정책을 적용하며 데이터 없음과 처리 누락을 구분한다.
+가입 직후 generation에 선호 분포가 없는 viewer는 위 `viewer_missing` fallback으로 첫 세션을 시작한다. 요청 시 분포 생성용 모델 추론이나 가입 시 별도 generation 발행은 MVP에 도입하지 않는다. 기존 백엔드의 분포 내적·정렬은 요청 경로에서 수행한다. 첫 추천 요청은 실험 참여 여부와 무관하게 userRecommendList의 viewerId·createdAt으로 기록하고, 가입·수집된 행동과 함께 viewer를 다음 배치 대상에 포함시키는 근거로 사용한다. 다음 snapshot cutoff 이전에 수신·처리된 가입·첫 요청·행동으로 선호 분포를 갱신해 다음 generation에 포함하고, 이후 첫 목록 요청에서 백엔드가 새 분포로 대상을 선택한다. 행동이 없으면 cold start 정책을 적용하며 데이터 없음과 처리 누락을 구분한다.
 
 정상 운영에서 첫 요청 또는 서버가 수락한 첫 행동부터 이를 반영한 generation 발행까지 **최대 6시간을 출시 검증 목표**로 둔다. 3시간 발행 주기에 집계·feature 처리·배치 완료 시간을 포함한 예산이며 측정된 보장은 아니다. 오프라인 이벤트의 전송 대기 시간과 이미 열린 목록의 최대 30분 수명은 별도로 보고한다. 초과 시 지연 경고와 실제 반영 시각을 기록하고, 유효한 기존 결과 또는 fallback을 제공한다. REC-017·018에서 목표를 충족하지 못하면 신규 사용자 대상 출시를 보류하거나 제품 지연 계약을 명시적으로 수정한다. 첫 세션 fallback 사용자는 실험에서 제외하지 않고 별도 cohort로도 보고한다.
 
@@ -147,7 +147,7 @@ GET /v1/recommendations/feeds?cursor=<opaque-cursor>
 
 MVP rollback은 이전 generation의 publishedAt·watermark·serveUntil을 재설정하지 않고 새 목록이 읽는 분포·매핑·servingPolicyVersion을 함께 되돌린다. 기존 백엔드는 해당 정책 버전을 지원해야 하며, 호환되는 유효 generation이 없으면 fallback으로 전환한다. 백엔드 선택 코드 자체의 회귀에는 기존 백엔드 배포 rollback이 별도로 필요하다. 진행 중인 목록의 순위는 기존 만료까지 최대 30분 유지하는 것을 허용한다. 차단·공개·삭제·관심 없음은 매 페이지 즉시 재검사한다. generation 긴급 철회 레지스트리는 이번 범위에 추가하지 않는다. 따라서 rollback을 모든 화면에서 즉시 순위 철회하는 기능으로 설명하지 않는다.
 
-응답 생성 전에 `recAssignment`에 `(experimentId, viewerId)` 배정과 `assignedAt`을 영속화한다. 배정 저장에 실패하면 실험 응답을 제공하지 않으며, 저장 이전 실패는 별도 API 오류로 보고한다. 저장 이후 조회·delivery 실패와 무행동도 실험 분모에 남긴다. `recList`에 `experimentId`, `assignmentVersion`, `experimentArm`을 함께 고정하고 delivery는 `listId`로 이를 추적한다. 실험 미참여는 세 필드 모두 null이며, 참여자는 fallback이 발생해도 배정을 유지한다. 실제 제공 정책은 generation의 bundle·servingPolicyVersion과 recList의 selectionContext 또는 기록된 fallbackPolicyVersion으로 구분한다. 목록 삭제 후에도 delivery의 보존 기간 동안 배정·정책을 복원할 수 있도록 목록 메타데이터를 보존한다. 실험 참여 시 `experimentKey = experimentId`다. head 키는 `(surface, experimentKey, experimentArm)`으로 두며 비실험 기본 경로에는 예약값 `default/control`을 사용한다. 예약값은 실제 실험 ID로 쓰지 않는다.
+응답 생성 전에 `recAssignment`에 `(experimentId, viewerId)` 배정과 `assignedAt`을 영속화한다. 배정 저장에 실패하면 실험 응답을 제공하지 않으며, 저장 이전 실패는 별도 API 오류로 보고한다. 저장 이후 조회·delivery 실패와 무행동도 실험 분모에 남긴다. `userRecommendList`에 `experimentId`, `assignmentVersion`, `experimentArm`을 함께 고정하고 delivery는 `listId`로 이를 추적한다. 실험 미참여는 세 필드 모두 null이며, 참여자는 fallback이 발생해도 배정을 유지한다. 실제 제공 정책은 generation의 bundle·servingPolicyVersion과 userRecommendList의 selectionContext 또는 기록된 fallbackPolicyVersion으로 구분한다. 목록 삭제 후에도 delivery의 보존 기간 동안 배정·정책을 복원할 수 있도록 목록 메타데이터를 보존한다. 실험 참여 시 `experimentKey = experimentId`다. head 키는 `(surface, experimentKey, experimentArm)`으로 두며 비실험 기본 경로에는 예약값 `default/control`을 사용한다. 예약값은 실제 실험 ID로 쓰지 않는다.
 
 MySQL 또는 필수 자격 검사에 실패하면 503이다. 물리 서버 장애만으로는 503을 내지 않는다. delivery 저장 실패 시 기본안은 503으로 하며, 계측 없이 서비스하는 별도 degraded 모드는 이 계약에 포함하지 않는다.
 
@@ -279,7 +279,7 @@ POST /v1/recommendations/exclusions
 
 ## 8. 내부 배치 → 백엔드 계약
 
-writer는 기존 userFeedCluster에 p, 기존 feedCluster에 피드 매핑, 신규 userPortfolioCluster에 h를 적재한다. userFeedAiModel은 feedAiModelId로 기준 클러스터 모델과 연결하고 recGeneration이 두 모델과 generation별 데이터를 고정한다. 상세 물리 변경안과 기존 DDL 차이는 [저장 스키마](storage-schema.md)를 따른다. 최종 targetId·rank는 백엔드가 첫 요청에서만 선택한다. 아래는 profile generation에 들어가는 일부 입력의 논리 예시이며 외부 API나 완성된 publish 요청이 아니다. 전체 예정 사용자·후보·매핑의 행 수와 checksum·watermark 검증이 끝난 뒤에만 head를 전환한다.
+writer는 기존 userFeedCluster에 p, 기존 feedCluster에 피드 매핑, 신규 userProfileCluster에 h를 적재한다. userFeedAiModel은 feedAiModelId로 기준 클러스터 모델과 연결하고 recommendAiGeneration이 두 모델과 generation별 데이터를 고정한다. 상세 물리 변경안과 기존 DDL 차이는 [저장 스키마](storage-schema.md)를 따른다. 최종 targetId·rank는 백엔드가 첫 요청에서만 선택한다. 아래는 profile generation에 들어가는 일부 입력의 논리 예시이며 외부 API나 완성된 publish 요청이 아니다. 전체 예정 사용자·후보·매핑의 행 수와 checksum·watermark 검증이 끝난 뒤에만 head를 전환한다.
 
 ```json
 {
@@ -310,19 +310,19 @@ writer는 기존 userFeedCluster에 p, 기존 feedCluster에 피드 매핑, 신�
 }
 ```
 
-feed generation은 p와 피드 매핑을 포함한다. profile generation은 viewer·candidate의 p·h와 대표 피드용 매핑을 포함한다. 각 generation은 하나의 clusterVersion·K·feature schema·servingPolicyVersion을 고정한다. p/h의 0 아닌 전체 좌표를 저장하고 검색용 상위 50개와 점수용 전체 분포를 분리한다. confidence·sourceCount 정의도 bundle에 고정하며 확률로 해석하지 않는다. 예시의 userDistributions 상태·source·confidence·예상 rowCount는 불변 validation manifest에 기록하고 weights만 p/h 테이블로 저장한다. manifest URI·hash는 recGeneration에 고정하고 발행 전 DB 행과 대조한다. 백엔드는 이 artifact를 요청 경로에서 조회하지 않는다.
+feed generation은 p와 피드 매핑을 포함한다. profile generation은 viewer·candidate의 p·h와 대표 피드용 매핑을 포함한다. 각 generation은 하나의 clusterVersion·K·feature schema·servingPolicyVersion을 고정한다. p/h의 0 아닌 전체 좌표를 저장하고 검색용 상위 50개와 점수용 전체 분포를 분리한다. confidence·sourceCount 정의도 bundle에 고정하며 확률로 해석하지 않는다. 예시의 userDistributions 상태·source·confidence·예상 rowCount는 불변 validation manifest에 기록하고 weights만 p/h 테이블로 저장한다. manifest URI·hash는 recommendAiGeneration에 고정하고 발행 전 DB 행과 대조한다. 백엔드는 이 artifact를 요청 경로에서 조회하지 않는다.
 
 | 저장 모델 | 핵심 계약 |
 | --- | --- |
-| `feedAiModel` / `userFeedAiModel` | 기존 모델 등록 재사용, userFeedAiModel.feedAiModelId 관계 추가. 새 활성 경로는 isActive가 아닌 recHead |
-| `recGeneration` | surface, feedAiModelId·userFeedAiModelId, bundle, clusterVersion·K, feature snapshot, servingPolicyVersion, inputManifest·validationManifestUri/Hash, 예정 대상·원천 completeThrough·신선도 기한 |
+| `feedAiModel` / `userFeedAiModel` | 기존 모델 등록 재사용, userFeedAiModel.feedAiModelId 관계 추가. 새 활성 경로는 isActive가 아닌 recommendAiHead |
+| `recommendAiGeneration` | surface, feedAiModelId·userFeedAiModelId, bundle, clusterVersion·K, feature snapshot, servingPolicyVersion, inputManifest·validationManifestUri/Hash, 예정 대상·원천 completeThrough·신선도 기한 |
 | `userFeedCluster` | 기존 PK·userFeedAiModelId 유지. generationId·clusterId·weight·rank 추가, UNIQUE `(generationId, userId, clusterId)` 및 `(generationId, userId, rank)`. 새 p는 feedClusterId를 사용하지 않음 |
-| `userPortfolioCluster` | 신규 PK `(generationId, userId, clusterId)`, weight·rank, 동일 사용자 rank 유일. 작업물 h와 cluster→user 역조회 |
+| `userProfileCluster` | 신규 PK `(generationId, userId, clusterId)`, weight·rank, 동일 사용자 rank 유일. 작업물 h와 cluster→user 역조회 |
 | 검증 manifest | ready/missing·source·confidence·sourceCount·예상 rowCount를 사용자·kind별 저장하는 불변 artifact. 별도 상태 테이블 아님 |
 | `feedCluster` | 기존 PK·feedAiModelId 유지. generationId·ownerUserId·feedCreatedAt·assetRevision 추가, UNIQUE `(generationId, feedId)`. 기존 createdAt은 삽입 시각 |
-| `recHead` | PK `(surface, experimentKey, experimentArm)`; 비실험 default/control, 독립 발행·rollback |
+| `recommendAiHead` | PK `(surface, experimentKey, experimentArm)`; 비실험 default/control, 독립 발행·rollback |
 | `recAssignment` | PK `(experimentId, viewerId)`, surface·assignmentVersion·experimentArm·assignedAt. 실험 종료·재분석 기간까지 유지 |
-| `recList` | 백엔드 선택 결과의 listId·viewer·surface·generation·servingPolicyVersion·selectionContext, 배정, typed target·rank·scoreMode·source·fallback 정책/사유, filter fingerprint·만료 |
+| `userRecommendList` | 백엔드 선택 결과의 listId·viewer·surface·generation·servingPolicyVersion·selectionContext, 배정, typed target·rank·scoreMode·source·fallback 정책/사유, filter fingerprint·만료 |
 | `recDelivery` | 실제 반환한 대상·순서·source·listId·generation·토큰 만료. listId로 배정·선택 정책 추적 |
 | `recExclusion` | 명령 ID, viewer, surface, typed target, hiddenUntil, 취소 상태; viewer·clientEventId UNIQUE |
 | `recTargetFeedback` | viewer·surface·typed target별 반복 노출·최근 행동 집계 |
@@ -330,9 +330,9 @@ feed generation은 p와 피드 매핑을 포함한다. profile generation은 vie
 
 각 ready 분포는 중복 clusterId·rank가 없고 weight는 유한한 비음수이며 합계는 1(오차 1e-6 이내)이다. missing은 manifest에 행 수 0과 사유를 명시한다. 새 경로의 행은 generationId가 필수이며 legacy의 null generation 행과 혼합하지 않는다. ready에서 생략된 좌표만 0이며, 예정된 ready 분포의 일부 행 누락은 발행 실패다. 같은 clusterId라도 다른 generation·clusterVersion의 행을 합치지 않는다. 백엔드가 지원하지 않는 servingPolicyVersion은 발행을 거절하고 조회에서도 fallback한다.
 
-recItem 최종 순위 사전 적재는 제거한다. typed target·rank는 백엔드가 만든 recList·delivery에만 저장한다. feed는 targetType=feed·targetId=feedId, profile은 targetType=profile·targetId=userId이며 대표 피드는 선택적 보조 정보다. rank는 실제 반환 순서다. 현재 차단·공개·삭제·assetRevision은 발행 시점 검사로 대체하지 않는다.
+recItem 최종 순위 사전 적재는 제거한다. typed target·rank는 백엔드가 만든 userRecommendList·delivery에만 저장한다. feed는 targetType=feed·targetId=feedId, profile은 targetType=profile·targetId=userId이며 대표 피드는 선택적 보조 정보다. rank는 실제 반환 순서다. 현재 차단·공개·삭제·assetRevision은 발행 시점 검사로 대체하지 않는다.
 
-매핑을 포함한 generation은 발행 후 불변이다. 신규 피드는 분류 후 다음 generation에 포함되어야 후보가 된다. 이전 generation은 열린 목록·진행 중 조회와 운영 rollback 보존 기간 동안 정리하지 않는다. recList 후보 배열은 cursor 수명, 배정·정책 메타데이터와 이벤트는 delivery·token·관찰·재집계 기간을 감당하도록 보존한다. 구체 보존 기간은 C-11에서 확정한다.
+매핑을 포함한 generation은 발행 후 불변이다. 신규 피드는 분류 후 다음 generation에 포함되어야 후보가 된다. 이전 generation은 열린 목록·진행 중 조회와 운영 rollback 보존 기간 동안 정리하지 않는다. userRecommendList 후보 배열은 cursor 수명, 배정·정책 메타데이터와 이벤트는 delivery·token·관찰·재집계 기간을 감당하도록 보존한다. 구체 보존 기간은 C-11에서 확정한다.
 
 ## 9. 구현 순서와 계약 검증
 
