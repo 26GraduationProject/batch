@@ -1,20 +1,18 @@
 # Inpose 추천 시스템
 
-물리 서버 한 대에서 기존 이미지 추천 알고리즘을 재사용하고, 피드 추천·프로필 단위 양방향 추천과 공통 피드백 루프를 구현하기 위한 설계 및 작업 계획입니다.
+물리 서버의 배치가 관심 데이터를 만들고 기존 백엔드가 피드·프로필을 추천하는 설계와 오프라인 구현 저장소입니다.
 
-**서빙 구조는 `예약 배치 → 클러스터 분포·매핑 DB → 기존 백엔드의 후보 선택·정렬 → 앱·웹`입니다.** 피드·프로필 모두 사용자 선호 p를 저장하고, 프로필은 포트폴리오 h, 피드는 feed→cluster 매핑을 함께 사용합니다. 기존 백엔드가 피드 비율 배분·프로필 양방향 점수를 계산하고 첫 조회 결과만 userRecommendList에 고정합니다. 사용자별 최종 ID 목록을 배치에서 사전 저장하지 않으며 별도 추천 서버도 만들지 않습니다. 기존 목록 API 재사용을 우선합니다.
+**2026-11-11 채택 구조:** 전체 관심 p는 artifact에, 상위 M개 재정규화 비중은 DB에 저장합니다. 이미지 모델별 현재 피드 분류는 관심 generation과 독립적으로 갱신합니다. 기존 백엔드는 피드를 비율로 선택하고 프로필은 후보 풀의 작성자를 중복 제거해 선택합니다. h·양방향 점수·고정 추천 목록 저장은 초기 경로에서 제외합니다.
 
-기존 feedAiModel·feedCluster·userFeedAiModel·userFeedCluster 네 테이블은 재사용합니다. userFeedCluster를 가중치 있는 p로 보완하고 userProfileCluster에 h를 저장합니다. 핵심 신규 테이블은 userProfileCluster·recommendAiGeneration·recommendAiHead·userRecommendList이며 계측·실험·배치 보조 모델은 별도 작업입니다.
+기존 feedAiModel·userFeedAiModel·feedCluster·userFeedCluster를 재사용하고 **recommendAiGeneration·recommendAiHead 두 개**를 새로 둡니다. 여러 영역·실험군이 같은 관심 데이터를 공유하며 head에서 선택 정책을 지정합니다. A/B 배정·실제 노출·행동 저장소는 별도 계약입니다.
 
-- [저장 스키마와 기존 테이블 재사용](docs/storage-schema.md): 제공된 DDL, 필요한 컬럼·인덱스 보완, 신규 테이블과 호환 전환 순서.
-- [프로필·피드 API 계약 초안](docs/recommendation-api.md): 두 영역의 조회, 페이지, 이벤트, 관심 없음, 성과 귀속과 내부 발행 계약.
-- [계약 결정과 남은 확인 사항](docs/open-contracts.md): 계약 12개의 채택 규칙, 실제 코드·데이터로 확인할 사항과 진행 조건.
-- [MVP 설계](docs/mvp-design.md): 구성 요소, 추천 알고리즘, 데이터 모델, 배치, API, 장애 복구.
-- [구현 작업 계획](docs/work-plan.md): 작업 18개, 의존성, 산출물, 완료 기준과 출시 단계.
-- [기존 알고리즘과 실험 기준](docs/algorithm-and-experiments.md): 코드 근거, 재사용 범위, 평가 한계, 모델 버전 및 실험 계약.
-- [플랜 독립 검토와 처리 결정](docs/plan-review-2026-11-07.md): 지적 13개 중 핵심 5개 묶음 채택, 나머지의 축소·후속 검증 범위와 반영 기록.
+- [저장 스키마·관계도](docs/storage-schema.md): 두 신규 테이블과 기존 테이블의 역할, top-M·발행·전환 계약.
+- [SQL 변경 기록·권한](sql/README.md): 외래 키 없는 DDL과 `'aiWriter'@'%'` GRANT.
+- [MVP 설계](docs/mvp-design.md), [API draft-0.5](docs/recommendation-api.md): 요청마다 후보 선택·사진 응답·계측.
+- [열린 계약](docs/open-contracts.md), [작업 계획](docs/work-plan.md): 반복 억제·기존 consumer·로그 등 후속 작업.
+- [알고리즘과 실험](docs/algorithm-and-experiments.md), [단순화 검토 이력](docs/recommendation-storage-simplification-proposal-2026-11-11.md).
 
-문서 기준일은 2026-11-07입니다. 리뷰 후 실험 채택 기준, 신규 첫 세션 fallback, feature 의미 호환성, 입력 신선도, 재열기 귀속과 양쪽 surface의 클러스터 분포 기반 백엔드 선택을 계획에 반영했습니다. API는 draft-0.4입니다. 구현·배포·성능 검증 완료를 뜻하지 않습니다.
+이번 반영은 **SQL·설계 문서**입니다. 운영 DB 적용·writer·백엔드 연결·새 작성자 기반 selector 구현 완료를 뜻하지 않습니다. 아래 오프라인 도구와 사진 대시보드는 기존 full-p·h·순방향/양방향 비교 구현을 유지합니다.
 
 참조 코드는 [26GraduationProject/teams](https://github.com/26GraduationProject/teams)의 `0d3c2945ea487db95f1468a22a922b8af8db3cbf` 커밋에 고정했습니다. 로컬 복사본은 `references/teams/AI_code/`에 있고, 이 저장소에는 중복 커밋하지 않습니다. 원본 코드는 수정하지 않았습니다.
 
@@ -30,7 +28,7 @@ python3.12 -m inpose_batch recommend-offline --snapshot tests/fixtures/synthetic
 python3.12 -m unittest discover -s tests -v
 ```
 
-현재 추천은 **합성 데이터 전용 균등 분포 피드 baseline**입니다. 실제 LightGBM 모델 재현(E0), 프로필 추천, DB 발행, 서비스 연동과 GPU 검증은 아직 구현·완료하지 않았습니다. snapshot reader는 체크섬·행 수·ID·시간·watermark를 검사하고, 추천 결과에 입력 해시와 정책 버전을 남깁니다. [오프라인 개발 안내](docs/offline-development.md)에 입력 계약·선택 규칙·다음 작업을 기록했습니다.
+아래는 최초의 합성 균등 피드 baseline 실행 예시입니다. 이후 가중 피드 선택·프로필 비교·캐시 기반 대시보드가 추가됐으며 하단 안내를 따릅니다. 새 DB 구조 발행·서비스 연결·GPU 추론 검증은 완료하지 않았습니다. snapshot reader는 체크섬·행 수·ID·시간·watermark를 검사하고, 추천 결과에 입력 해시와 정책 버전을 남깁니다. [오프라인 개발 안내](docs/offline-development.md)에 입력 계약·선택 규칙·다음 작업을 기록했습니다.
 
 REC-004의 로컬 bundle 검증·불변 등록·run 기록도 구현했습니다. GPU 검증은 사용자 요청에 따라 이번 진행 범위에서 제외했습니다.
 

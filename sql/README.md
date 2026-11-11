@@ -1,82 +1,54 @@
 # 추천 테이블 SQL
 
-[004_setup_recommendation_ai_writer.sql](004_setup_recommendation_ai_writer.sql) 하나로 신규 테이블 생성, 기존 테이블 보완, `'aiWriter'@'%'` 권한 부여를 수행한다. 기존에 분리했던 001~003은 이 파일로 통합했다.
-
-현재 오프라인 CLI·대시보드는 DB 없이 실행한다. 이 SQL은 이후 DB 저장·백엔드 연동을 위한 준비이며 **운영 DB에는 실행하지 않았다**. 2026-11-10 `codex-readonly`로 확인한 대상은 `inpose`, MySQL 8.4.9다. 확인 당시 기존 네 테이블은 존재하고 신규 네 테이블은 없었다. 메타데이터만 조회했으며 실제 업무 행은 읽지 않았다.
+[004_setup_recommendation_ai_writer.sql](004_setup_recommendation_ai_writer.sql)은 **2026-11-11 채택 구조의 변경 기록·전달용 SQL**이다. 자동 실행·재실행용 migration이 아니다. 기존 001~003은 통합되어 삭제됐다. 이번 작업에서는 DB 접속·DDL·GRANT·데이터 적재를 하지 않았다.
 
 ## 생성·보완 범위
 
-기존 `feedAiModel`, `feedRecommend`, `userFeedCluster`처럼 lowerCamelCase와 전체 역할 이름을 사용한다. 피드·프로필 공통 배치 테이블은 `recommendAi`, 사용자별 테이블은 `user`로 시작한다. 이미 존재하는 `feedRecommend`와 구분하며 기존 테이블은 이름을 바꾸지 않는다.
+핵심 구조는 기존 4개 + 신규 2개이며 상세 관계도와 계약은 [저장 설계](../docs/storage-schema.md)에 있다.
 
-| 이전 제안 이름 | 현재 이름 |
-| --- | --- |
-| recGeneration | recommendAiGeneration |
-| recHead | recommendAiHead |
-| recList | userRecommendList |
-| userPortfolioCluster | userProfileCluster |
-
-| 신규 테이블 | 역할 | aiWriter에 부여하는 권한 |
+| 구분 | 테이블 | 역할·변경 |
 | --- | --- | --- |
-| recommendAiGeneration | 모델·입력·분포를 묶는 배치 버전과 검증·발행 상태 | SELECT, INSERT, 생명주기 컬럼 UPDATE |
-| userProfileCluster | 사용자 작업물 분포 h | SELECT, INSERT |
-| recommendAiHead | surface·실험별 현재 발행 버전 포인터 | SELECT, INSERT, generationId·revision·updatedAt UPDATE |
-| userRecommendList | 백엔드가 첫 요청에서 만든 추천 순서·페이지 유지 | 부여하지 않음 |
+| 기존 유지 | feedAiModel | 이미지 모델 등록 |
+| 기존 보완 | userFeedAiModel | 호환 feedAiModelId 연결 |
+| 기존 보완 | feedCluster | 모델별 현재 분류, feedCreatedAt·assetRevision, UNIQUE(model, feed), 후보 인덱스 |
+| 기존 보완 | userFeedCluster | generationId·clusterId, ratio DECIMAL(18,15)·기존 clusterRank, 새 행의 feedClusterId=NULL |
+| 신규 | recommendAiGeneration | surface와 독립된 top-M 관심 데이터·모델·형식·검증·유효 기한 |
+| 신규 | recommendAiHead | surface·실험군별 generationId + servingPolicyVersion + CAS revision |
 
-| 기존 테이블 | 추가 또는 변경할 컬럼 | 이유 |
-| --- | --- | --- |
-| feedCluster | generationId, ownerUserId, feedCreatedAt, assetRevision | 배치 버전별 매핑, 작성자 제한, 실제 게시 시각 정렬, 이미지 교체 검사 |
-| userFeedCluster | generationId, clusterId 추가; ratio 정밀도 확대; feedClusterId nullable 전환 | 기존 ratio·clusterRank를 선호 비중·순위로 재사용 |
-| userFeedAiModel | feedAiModelId | 선호 모델이 사용하는 이미지 클러스터 모델 연결 |
+`userProfileCluster`와 `userRecommendList`는 생성 대상에서 제외했다. feedCluster에는 generationId·ownerUserId를 추가하지 않는다. FOREIGN KEY도 없다. 모델·generation 참조, 분포 합계·행 수·좌표, 불변 발행·CAS·revision 갱신은 writer/backend에서 검증해야 한다. A/B 배정·노출·행동 저장소는 별도 후속 계약이며 “신규 2개”에 포함되지 않는다.
 
-기존 PK·행·인덱스는 유지한다. 기존 `userFeedCluster`에는 이미 `clusterRank INT`와 `ratio DECIMAL(6,5)`가 있으므로 중복 컬럼을 만들지 않는다. ratio를 DECIMAL(18,15)로 넓히되 기존 값을 재계산하지 않는다. 기존 행의 generationId는 NULL이며 모델 관계나 clusterId를 추정해 채우지 않는다. 신규 업무·모델 ID는 기존 signed INT에 맞춘다.
+## 적용 전제
 
-**FOREIGN KEY는 생성하지 않는다.** 기존 네 추천 테이블에도 FK가 없음을 SHOW CREATE TABLE로 재확인했다. PK·UNIQUE·CHECK·조회 인덱스는 유지하며, 기존 FK가 자동 생성하던 모델 ID 인덱스 두 개는 명시적 KEY로 보존한다. 참조 모델·generation의 존재, surface 일치, 삭제 시 참조 정리는 향후 writer/backend의 책임이다. 이 SQL에는 그 애플리케이션 검증 구현이 없다.
+대상은 MySQL 8.4.x, InnoDB이며 기존 네 테이블과 `'aiWriter'@'%'` 계정을 전제로 한다. 2026-11-10 확인한 기존 ID는 signed INT, userFeedCluster에는 ratio·clusterRank가 있었다. 신규 테이블이 제한된 메타데이터에 보이지 않았다는 이유로 부재를 단정하지 않는다. 이번에는 DB 상태를 다시 확인하지 않았다.
 
-## 권한과 기존 업로더
+- 이 파일은 이전 4-table 변경안이 적용되지 않은 스키마용 기록이다. 이미 적용된 테이블·컬럼이 있다면 별도 전환안이 필요하다.
+- feedCluster의 `(feedAiModelId, feedId)` 중복과 소비 코드 영향을 확인한 뒤 UNIQUE를 적용한다. 중복이 있으면 해당 ALTER는 실패하며 자동 삭제·정리는 없다.
+- 기존 PK·컬럼·인덱스는 보존한다. 구 관심 행은 generationId=NULL, 구 매핑은 새 시각·revision=NULL로 남는다. 새 reader는 이들을 새 데이터와 혼합하지 않는다.
+- 구 업로더의 모델별 DELETE/replace와 generation 없는 조회를 전환·격리해야 한다. 기존 권한을 줄이지 않았다는 사실은 구 업로더 호환을 뜻하지 않는다.
+- storedM·형식 검증과 지원 정책은 애플리케이션 계약이다. 초기 24시간 신선도 상한은 SQL에도 유지한다. 모든 저장 시각은 UTC로 통일한다.
 
-통합본은 기존 Python 업로더도 사용할 수 있도록 이전 분리본보다 넓은 권한을 명시한다.
+SQL에는 사전 검사 프로시저, 잠금 시간 제한, 계정 생성, 데이터 backfill, DROP이 없다. DDL·GRANT 전체를 하나의 트랜잭션으로 되돌릴 수 있다고 가정하지 않는다. 재실행·중간 실패의 자동 복구도 지원하지 않는다. 실제 적용 담당자가 대상 상태와 순서를 검토할 기록이며 이번 요청은 실행 승인이 아니다.
 
-| 기존 테이블 | aiWriter에 부여하는 권한 |
+## aiWriter 권한
+
+모든 대상은 `'aiWriter'@'%'`다. 기존 권한 회수는 포함하지 않는다.
+
+| 테이블 | 부여할 권한 |
 | --- | --- |
-| feedAiModel | SELECT, INSERT, UPDATE, DELETE |
-| feedCluster | SELECT, INSERT, UPDATE, DELETE |
+| feedAiModel / feedCluster | SELECT, INSERT, UPDATE, DELETE |
 | userFeedAiModel | SELECT, INSERT |
 | userFeedCluster | SELECT, INSERT, DELETE |
+| recommendAiGeneration | SELECT, INSERT, 생명주기·검증 컬럼 UPDATE |
+| recommendAiHead | SELECT, INSERT, generationId·servingPolicyVersion·revision·updatedAt UPDATE |
 
-서버의 `upload_clusters.py`, `batch_assign.py`, `recommender/upload_user_clusters.py`에서 모델 등록, 모델별 삭제·재삽입, 실패 군집 재시도 UPDATE를 확인했다. 이 사용자 선호 업로더는 `feedClusterId`에 매핑 PK가 아닌 클러스터 번호를 넣는다. 통합 SQL은 기존 의미를 유지하며 새 generation 행에서만 별도 `clusterId`와 `feedClusterId=NULL`을 사용한다. 기존 업로더의 소수 5자리 반올림은 컬럼 확대만으로 달라지지 않는다.
+원천 user/feed/log/message 읽기, 계측 테이블, 전역 권한, CREATE/ALTER/DROP/GRANT OPTION은 추가하지 않는다. 새 관심 모델의 feedAiModelId는 INSERT 때 명시한다. 기존 모델 관계를 추측해 UPDATE하거나 isActive를 변경하지 않는다. DELETE 권한이 남아 있으므로 발행 후 불변성은 권한만으로 보장되지 않는다.
 
-계정을 만들거나 비밀번호를 설정하지 않는다. 원천 user/feed/log/message 읽기 권한, userRecommendList 권한, 스키마 변경·전역 권한·GRANT OPTION도 aiWriter에 추가하지 않는다. 기존 권한은 회수하지 않으므로 마지막 `SHOW GRANTS`로 유효 권한을 확인한다. [MySQL GRANT 문서](https://dev.mysql.com/doc/refman/8.4/en/grant.html).
-
-**기존 업로더는 generation 필터 없이 모델별 DELETE·UPDATE·조회를 수행한다.** 새 generation 데이터를 적재하기 전에 기존 writer/reader를 격리하거나 generation 조건을 추가해야 한다. 이 SQL과 GRANT만으로 발행 후 불변성이나 서비스 호환이 보장되지 않는다. 실제 서비스 백엔드 ORM·쿼리 호환은 미확인이다.
-
-## 실행 방법
-
-대상은 MySQL 8.4.x, InnoDB다. DBA가 `inpose`에서 실행하며 기존 `'aiWriter'@'%'` 계정이 필요하다. DBA에게 DDL, 부여할 각 권한 및 GRANT OPTION, CREATE ROUTINE·ALTER ROUTINE·EXECUTE와 `mysql.user`의 User/Host 조회 권한이 있어야 한다.
-
-mysql CLI의 관리자 login-path를 지정하고 저장소 루트에서 **파일 전체를 한 번** 실행한다. 아래 `YOUR_ADMIN_LOGIN_PATH`는 실제 관리자 login-path로 바꾼다. `codex-readonly`나 `aiWriter`로 실행하지 않는다.
-
-```bash
-mysql --login-path=YOUR_ADMIN_LOGIN_PATH --show-warnings < sql/004_setup_recommendation_ai_writer.sql
-```
-
-다른 SQL 클라이언트를 쓸 때도 DELIMITER 지원과 오류 시 중단 설정을 확인한다. `--force`나 구문별 오류 무시는 사용하지 않는다. 저장 프로시저 안에서 메타데이터 사전 검사 후 DDL·GRANT를 순서대로 실행하므로 사전 검사 실패 시 업무 테이블을 변경하지 않는다.
-
-이전 제안 이름의 테이블 또는 신규 테이블·확장 컬럼이 이미 있거나 기존 타입·필수 인덱스가 다르면 중단한다. **멱등 스크립트가 아니므로**, 일부 구문이 적용된 뒤 실패했다면 현재 스키마를 확인하고 미적용 구문을 별도로 검토한다. [MySQL DDL·GRANT는 암묵적 COMMIT을 수반한다](https://dev.mysql.com/doc/refman/8.4/en/implicit-commit.html). 전체 파일을 하나의 트랜잭션으로 되돌릴 수 없다.
-
-실행 중 메타데이터 잠금 대기는 10초로 제한하고 성공·실패 시 세션 설정을 복원한다. 이 값은 ALTER 전체 실행 시간의 상한이 아니다. 테이블 재구성·잠금 시간은 운영 규모에서 측정하지 않았으므로 기존 배치가 없는 점검 시간에 적용한다. 새 writer/backend 연결은 `SET time_zone = '+00:00'`을 적용하고 UTC 시각을 저장한다.
-
-## 검증
-
-이름 변경·FK 제거 전 버전은 2026-11-10 격리된 MySQL 8.4.9와 8.4.13에서 각각 34개 실행 검사가 통과했다. 이름 변경·FK 제거를 반영한 현재 수정본은 MySQL 8.4.9에서 **38개 실행 검사에 통과**했다. 기존 Python 오프라인 테스트도 103개 통과했다. 운영 DB 적용이나 실제 서비스 호환 검증을 뜻하지 않는다.
-
-별도 Docker 컨테이너에서 합성 기존 스키마·행을 만들고 통합 파일을 실제 실행하는 검사를 제공한다. 운영 접속 설정을 읽지 않고 호스트 포트·볼륨을 연결하지 않으며 종료 시 테스트 컨테이너와 볼륨을 삭제한다. 비밀번호 없는 테스트 계정은 외부 네트워크가 차단된 컨테이너 안에서만 사용한다.
+## 간단한 확인
 
 ```bash
 python3 tests/mysql/verify_setup.py
-# 별도 Docker context를 사용할 경우:
-python3 tests/mysql/verify_setup.py --docker-context CONTEXT
 ```
 
-검사 범위는 신규 네 테이블 생성, 기존 PK·중복 행·ratio·미할당 군집 보존, 기존 업로더 형태의 DML, 신규 테이블 이름, FK 0개·참조 검증 미적용, 모델 조회 인덱스 보존, 새 generation CHECK·UNIQUE, 허용/거절 권한, 재실행·이전 이름 존재·계정 부재·스키마 불일치 시 사전 중단이다. CI에서도 같은 검사를 실행한다. 운영 데이터 분포·동시 배치·DDL 부하는 재현하지 않는다.
+현재 검사는 파일만 읽어 생성/보완/권한 대상, 모델별 매핑과 관심 generation의 분리, 폐기한 테이블·FK·데이터 변경 구문 부재를 확인한다. MySQL·Docker·SSH에 접속하지 않는다. SQL parser나 실제 실행 검증이 아니므로 문법·제약 동작·성능·운영 호환을 보증하지 않는다. CI의 기존 호출도 이 정적 검사로 연결된다.
 
-분포 합계 1, clusterId < K, 모델 관계, head CAS, 발행 후 불변성, 현재 자격·이미지 검사, userRecommendList 만료와 generation의 serveUntil 관계는 writer·백엔드에서 함께 검사해야 한다. JSON 내부 typed target·rank·중복·정책 규칙도 애플리케이션 검증 대상이다. [MySQL CHECK 제약 문서](https://dev.mysql.com/doc/refman/8.4/en/create-table-check-constraints.html). 피드백·실험·작업 큐 보조 테이블은 이 파일의 범위에 포함하지 않았다.
+2026-11-10 이전 구조의 격리 MySQL 38개 검사·오프라인 103개 통과 기록은 **현재 구조의 실행 검증 결과가 아니다**. 이전 컨테이너 검사와 합성 기존 스키마는 현재 실행 경로에서 사용하지 않는다.

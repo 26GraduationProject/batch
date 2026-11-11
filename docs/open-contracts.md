@@ -1,29 +1,25 @@
 # 계약 결정과 남은 확인 사항
 
-기준일: 2026-11-07. 사용자 요청에 따라 리뷰의 도입 여부를 결정하고 계획에 반영했다. 아래 표는 **계획에서 채택한 규칙**과 **실제 서비스 코드·데이터로 확인할 사항**을 구분한다. 문서 결정은 구현·성능 검증·운영 배포 완료를 뜻하지 않는다. 범위는 **프로필과 피드 모두 지원**, 단일 물리 서버의 예약 배치로 p·h·피드 클러스터 매핑 발행, 기존 백엔드에서 후보 선택·정렬·서빙, 실제 피드백 루프 구축이다. 별도 추천 API 서버는 만들지 않는다.
+기준일: 2026-11-11. 단순화 구조를 SQL·설계에 반영했다. 기존 4개와 신규 recommendAiGeneration·recommendAiHead를 사용하고, 전체 p artifact·DB top-M·모델별 현재 피드 매핑을 분리한다. 프로필은 관심 후보 작성자 선택이며 h·양방향 점수·userRecommendList는 초기 경로에서 제외한다. **운영 DB 적용·runtime 전환은 하지 않았다.**
 
-핵심 채택은 R-04·07, R-05, R-08, R-11, R-13이다. API는 draft-0.4를 기준으로 한다. 원래 DTO·업무 의미·실제 트래픽·수치 예산은 아직 확인이 필요하며, 해당 항목이 남았다고 합성 fixture·mock 전체를 중단하지 않는다.
-
-사용자가 네 기존 테이블의 생성 완료를 안내했다. 기존 feedCluster·userFeedCluster를 보완해 재사용하고 신규 userProfileCluster·recommendAiGeneration·recommendAiHead·userRecommendList를 핵심 저장 범위로 둔다. 컬럼·인덱스 추가와 새 경로 전환은 아직 실행하지 않았으며 [저장 스키마 계약](storage-schema.md)을 따른다.
-
-검토할 API 초안은 [recommendation-api.md](recommendation-api.md), 전체 구현 단위는 [work-plan.md](work-plan.md)다. 이 문서와 API를 팀에 전달하기 위해 프로덕션 데이터 조회가 필요하지는 않다.
+[저장 스키마](storage-schema.md), [API draft-0.5](recommendation-api.md), [작업 계획](work-plan.md)이 현재 계약이다. 아래 확인 사항은 문서만으로 구현 완료 처리하지 않는다.
 
 ## 계약별 결정과 확인 범위
 
 | ID | 계약 항목 | 계획 결정·유지할 기본값 | 남은 확인 주체 / 필요한 근거 |
 | --- | --- | --- | --- |
-| C-01 | 화면과 API 경계 | 프로필·피드 조회 계약 분리, 기존 목록 API 재사용 우선, 인증 사용자만, 기존 백엔드가 분포·매핑 DB를 읽어 피드 선택·프로필 점수 계산 후 최종 카드 반환. 피드에서 작성자 프로필 열기를 별도 이벤트로 기록 | 제품·앱·백엔드: 실제 화면 진입점, 피드 이미지 탭/작성자 탭 동작 |
+| C-01 | 화면과 API 경계 | 기존 백엔드에서 관심 기반 피드 선택·후보 작성자 기반 프로필 선택, 카드와 사진 응답 | 제품·앱·백엔드: 실제 라우트·탭 동작·DTO |
 | C-02 | 기존 API와 DTO 호환 | 공통 envelope + 기존 카드 DTO 재사용. 외부 ID 문자열, 기존 인증 재사용 | 백엔드·앱: 실제 controller, 카드 DTO, ID 직렬화, 공통 오류 형식. 가장 먼저 필요한 코드 |
 | C-03 | 영역별 노출 자격 | 본인·비정상·양방향 사용자 차단 제외. feed는 미디어·삭제·성인 접근·개별 차단 추가 검사. 프로필 대표 피드 null 허용 | 제품·백엔드: `isShowProfile`이 피드에도 적용되는지, `state`, `isAdult`, 계정 상태 enum, 차단 로직, 이미지 없는 카드 정책 |
 | C-04 | 필터의 의미 | 필터 없는 기본 조회를 우선 명세화. 필터가 필요한 출시는 기존 화면 의미와 enum 확정 후 추가 | 제품·앱·백엔드: 직군 다중 선택, 도시/광역 지역, 분야, 페이, unknown 값, 필터 변경 UX. `languageId`를 국가로 사용하지 않음 |
-| C-05 | 페이지·새로고침·fallback | 첫 조회에서 분포 기반 후보 검색·정렬 후 userRecommendList 최대 500개 고정, 페이지 기본 20·최대 50. 검색 50클러스터·각 100행·누적 5,000행, profile 점수 후보 500명. 분포 로딩량은 별도 예산. generation 포함 목록은 생성+30분과 serveUntil 중 빠른 시각, fallback 전용은 생성+30분에 만료. viewer p 없음은 viewer_missing 기존 목록 fallback, 첫 요청·수락된 첫 행동 반영은 정상 운영 6시간 목표 | 백엔드·제품: 기존 목록 정렬·인덱스, 만료 UX, refresh 중복 허용, 분포/매핑 규모 산정·검색/분포 전송/정렬 latency 예산, 첫 행동 6시간 목표 실측 |
+| C-05 | 페이지·새로고침·fallback | 고정 목록 저장 없이 매 요청 선택. 요청 내 중복 제거, 페이지 기본 20·최대 50. 초기 검색 예산 50클러스터·각 100행·누적 5,000행. viewer_missing fallback, 첫 행동 반영 6시간 검증 목표 | 백엔드·제품: 페이지 간 반복 억제 방식·기간·제외 개수 상한·토큰 및 재시도 UX, 조회 비용·후보 부족률 측정. 순서 비고정과 무제한 반복을 구분 |
 | C-06 | 무엇을 추천 목표로 삼는가 | 주지표는 profile의 배정 viewer당 실제 답장 상대 수, feed의 배정 viewer당 고유 추천 피드 열기 수. 활동 창 7일, profile 요청 후 답장 창 7일. 기존 연락 label은 재현용 보존 | 제품·알고리즘: 업무 요청·실제 답장의 코드 정의, baseline·보호 지표 값. 피드 소비 성과를 목표로 채택하되 새 학습 label 설계는 F2에서 별도 검증 |
 | C-07 | 관심 없음과 기존 연락 상대 | 관심 없음은 surface·대상별 30일, feed는 작성자 전체 제외 안 함. 기존 연락 상대는 일단 hard exclude하지 않고 반복 감점 후보로 둠 | 제품·백엔드: 기존 대화 상대 재발견 필요성, 숨김 취소 UI, user/feed 차단 차이 |
 | C-08 | 노출·열기 정의와 재시도 | 50% 이상 연속 1초·foreground. impression 고유 저장, 열기는 clientEventId별 재열기 원본 보존·CTR에서 고유 집계. 최대 48시간 지연, 5분 미래 오차, token 7일 | 앱·분석·백엔드: visibility 구현, 오프라인 큐, 카드 일부가 가려진 상태, 프로필 대표 이미지의 별도 동작 |
 | C-09 | 업무 API context와 귀속 | 기존 업무 API에 선택적 tracking context. 두 영역의 재열기를 포함한 상대별 최근 7일 유효 열기 하나에 요청 귀속. 수락·답장은 요청 귀속 상속. view-through 끔 | 백엔드·분석·제품: 업무 endpoint 변경 위치, context 전달 경로, 7일 관찰, 늦은 이벤트 처리 |
-| C-10 | 실험과 지표 | recAssignment에 `(experimentId, viewerId)` 영속 배정, 목록에 배정 버전·arm과 generation·servingPolicyVersion·선택 근거 추적. fallback·무행동도 분모 포함. 같은 viewer의 두 surface 개인화 실험 중첩 금지. 후보 지원·푸시는 별도 | 제품·분석: baseline·트래픽으로 최소 개선폭·허용 악화폭·표본·모집 종료를 REC-014에서 고정. 미기입이면 효과 실험 시작 금지. D7/D14 날짜 경계·수신자 간 간섭 확인 |
-| C-11 | 보존·삭제·운영 실패 | 목록 후보는 cursor 수명, 배정·선택 정책 메타데이터는 delivery 추적 기간까지 보존. 진행 중 조회·열린 목록·rollback이 참조한 분포 generation 정리 금지. 배정·이벤트·dedupe는 token·관찰·재집계 기간 고려. 즉시 권한 검사 실패 또는 delivery 쓰기 실패는 503 | 백엔드·운영: 기존 보존 규칙, 탈퇴·삭제 처리, artifact 삭제, primary 위치·접속 경로, DB 부하 한도 |
-| C-12 | 배치 산출물과 발행 | 기존 userFeedCluster(p)·feedCluster와 신규 userProfileCluster(h), 상태 검증 manifest. userFeedAiModel.feedAiModelId 및 generation의 모델 관계 검증, 같은 generation·clusterVersion·K·servingPolicyVersion 검증, 실험별 head. 최종 typed target·rank는 기존 백엔드의 userRecommendList에 저장. 필수 원천 completeThrough 기준 입력 지연 기본 24시간과 발행 후 24시간을 모두 적용. rollback은 새 목록부터, 기존 순위 최대 30분 허용. feature 의미 변경은 schema 버전 분리 | 배치·백엔드: 필수 원천·watermark, viewer 및 candidate 분포 범위, 기존 DDL·feedClusterId 사용처·정규화·결측·인덱스·writer 스키마, 구 reader/writer 전환·백엔드 정책 호환과 code rollback, legacy feature 증거·용량 산정 |
+| C-10 | 실험과 지표 | 안정적 experiment/viewer 배정, request/delivery에 arm·generation·head revision·실제 정책·fallback·typed target 추적. 실패·무행동도 분모 포함. surface 실험 중첩은 기존 제한 유지 | 백엔드·분석: 기존 배정·요청·노출·행동 로그의 재사용과 부족 필드, baseline·표본·기간·효과 판정 규칙. 물리 테이블은 아직 미확정 |
+| C-11 | 보존·삭제·운영 실패 | 고정 목록 보존 제거. 모든 head·진행 요청·rollback이 참조하는 generation 보존. 배정·delivery·이벤트는 token·관찰·재집계 기간 유지. 필수 자격·delivery 실패 503 | 백엔드·운영: 탈퇴·삭제·artifact 보존, 지원 이미지 모델의 매핑 유지·정리, 로그 기간·DB 예산 |
+| C-12 | 배치 산출물과 발행 | 불변 top-M generation과 모델별 현재 매핑 분리. generation에 storedM·preferenceFormatVersion, head에 servingPolicyVersion. full p·retained mass는 artifact. 24시간 입력/발행 한도 유지. 신규 핵심 테이블 두 개, FK 없음 | 배치·백엔드: 모델별 중복·구 consumer 전환·feedClusterId 의미, 이미지 revision 갱신 경쟁, 형식·합계·행 수·CAS, 새 정책 지원·code rollback. SQL은 변경 기록이며 미적용 |
 
 ## 무엇이 실제로 작업을 막는가
 
@@ -31,7 +27,7 @@
 
 **실제 화면 연동 전에 C-02~05가 필요하다.** 가장 큰 빈칸은 모델이 아니라 기존 카드 응답과 업무 권한이다. 현재 DB 명세로 컬럼 존재는 알 수 있어도 앱이 요구하는 DTO와 백엔드 권한 분기까지 확정할 수는 없다. 필터가 없는 화면만 먼저 출시하면 C-04의 추가 필터 구현은 미룰 수 있다.
 
-**피드백 수집을 켜기 전에 C-07~09가 필요하다.** 이미 반환한 추천 목록은 나중에 만들 수 있지만 과거 실제 노출과 어떤 추천을 통해 연락했는지는 사후에 정확히 복원하기 어렵다. 좋아요·메시지를 클라이언트 보고만으로 확정하지 않는다.
+**피드백 수집을 켜기 전에 C-07~09가 필요하다.** 과거 실제 노출과 어떤 추천을 통해 연락했는지는 사후에 정확히 복원하기 어렵다. 목록 저장을 없애도 배정·실제 제공 맥락은 보존한다. 좋아요·메시지를 클라이언트 보고만으로 확정하지 않는다.
 
 **품질 평가·실험 전에 C-06·10의 미확정 수치와 실험 계획, 운영 적재 전에 C-11·12의 규모·원천·보존 검증이 필요하다.** 피드 모델의 과거 연락 label은 소비 성과를 대신하지 않는다. 프로필 주지표는 실제 답장을 채택했으며, 이를 판별할 업무 코드와 시스템 메시지 제외 규칙을 대조해야 한다. 상세 분모·관찰·판정은 [온라인 실험 규칙](algorithm-and-experiments.md#온라인-실험-채택-규칙)을 따른다.
 

@@ -1,102 +1,96 @@
-# 추천 저장 스키마와 기존 테이블 재사용
+# 추천 저장 스키마
 
-기준일: 2026-11-10. 사용자가 제공한 DDL과 실제 DB의 SHOW CREATE TABLE 4개를 현재 스키마의 근거로 사용한다. 이 문서는 기존 테이블과 **앞으로 적용할 컬럼·인덱스·신규 테이블**을 구분한다. 운영 DB에서는 메타데이터만 조회했으며 업무 행 조회·DDL 실행은 하지 않았다. 타입·migration 순서는 기존 ORM과 읽기·쓰기 경로를 확인한 뒤 REC-001·012에서 확정한다.
+기준일: **2026-11-11 · 단순화 구조 채택, SQL·설계 반영 단계**. 운영 DB 적용, writer·백엔드·대시보드 전환은 하지 않았다. [004 SQL](../sql/004_setup_recommendation_ai_writer.sql)은 변경 기록이며 자동 마이그레이션이 아니다. [검토 이력](recommendation-storage-simplification-proposal-2026-11-11.md)의 제안을 아래 계약으로 구체화한다.
 
-구조는 `배치 → DB의 p·h·피드 매핑 → 기존 백엔드 후보 선택·정렬 → userRecommendList → 카드 응답`이다. 별도 추천 서버나 사용자별 최종 ID 목록의 사전 적재는 없다.
+## 테이블의 역할과 관계
 
-## 2026-11-10 실제 스키마 확인으로 정정
+핵심 추천 저장소는 **기존 4개 + 신규 2개**다. A/B 배정·요청·실제 노출·행동 저장소는 별도이며 기존 시스템 재사용 여부를 확인해야 한다. `userProfileCluster`, `userRecommendList`는 생성하지 않는다. 이미 존재하는 테이블을 삭제하는 SQL도 없다.
 
-`codex-readonly`로 inpose의 SHOW CREATE TABLE과 컬럼 메타데이터를 확인했다. 서버는 MySQL 8.4.9, 기존 ID는 signed INT다. **userFeedCluster에는 이미 clusterRank INT와 ratio DECIMAL(6,5)가 있다.** 11월 7일의 컬럼 부재 판단은 이 확인 결과로 정정한다. 논리 weight/rank를 새 물리 컬럼으로 중복 추가하지 않고 ratio/clusterRank를 재사용한다. 새 generation 경로에 필요한 generationId·clusterId를 추가하고 ratio 정밀도를 확대하는 별도 변경안을 작성했다. [생성·권한·변경 SQL](../sql/README.md)을 따른다. 실제 데이터 조회·DDL·GRANT 실행은 하지 않았다.
+```mermaid
+flowchart TD
+    FM["기존 feedAiModel<br/>이미지 분류 모델·클러스터 좌표계"]
+    UM["기존 보완 userFeedAiModel<br/>관심 모델 → 이미지 모델 연결"]
+    G["신규 recommendAiGeneration<br/>완료된 top-M 관심 데이터 버전"]
+    H["신규 recommendAiHead<br/>영역·실험군 → 데이터 + 선택 정책"]
+    P["기존 보완 userFeedCluster<br/>generation·사용자별 관심 비중"]
+    F["기존 보완 feedCluster<br/>모델별 현재 피드 분류"]
+    FM -->|호환 모델| UM
+    FM -->|같은 좌표계| G
+    UM -->|모델 하나로 여러 배치| G
+    G -->|여러 사용자·클러스터 행| P
+    G -->|여러 영역·실험군이 공유| H
+    FM -->|모델·피드별 1행| F
+    P -.->|같은 모델의 clusterId로 후보 검색| F
+    classDef added fill:#dcfce7,stroke:#15803d
+    class G,H added
+```
 
-## 2026-11-10 재조회와 이름·FK 정리
+화살표는 **논리 관계이며 FOREIGN KEY를 만들지 않는다**. `userFeedCluster`의 클러스터 좌표는 개별 `feedCluster` 행의 PK를 참조하지 않는다.
 
-SSH 경유 `codex-readonly` (`aiReader`)로 실제 MySQL 8.4.9의 네 추천 테이블 SHOW CREATE TABLE을 다시 확인했다. 네 테이블 모두 InnoDB, signed INT AUTO_INCREMENT PK, FK 없음이며 기존 컬럼·인덱스는 아래 설명과 일치한다. 신규 이름·이전 제안 이름은 이 계정에 보이는 테이블 목록에 없었다. 계정의 메타데이터 가시성은 권한에 따라 제한될 수 있다.
-
-기존 `feedRecommend` 이름도 확인했지만 해당 테이블의 SHOW CREATE 권한은 거절되어 내부 스키마는 확인하지 않았다. 업무 행 조회·DDL·GRANT는 실행하지 않았다. 기존 명명 규칙에 맞춘 신규 이름은 `recommendAiGeneration`, `recommendAiHead`, `userRecommendList`, `userProfileCluster`다. 이전 이름과의 대응은 [SQL 안내](../sql/README.md#생성보완-범위)에 정리했다.
-
-사용자 요청에 따라 신규·확장 SQL에는 FOREIGN KEY를 두지 않는다. PK·UNIQUE·CHECK 및 모델·generation 조회 인덱스는 유지한다. 존재하지 않는 모델·generation 참조와 surface 불일치는 DB가 막지 않으므로 향후 writer/backend가 검증해야 한다. 기존 FK를 운영 DB에서 삭제한 것은 아니다.
-
-## 재사용과 추가 범위
-
-| 구분 | 테이블 | 결정 |
+| 테이블 | 기능 | 핵심 변경 |
 | --- | --- | --- |
-| 기존·재사용 | feedAiModel | 이미지 인코더·클러스터 모델 등록. 기존 PK·title·content 유지 |
-| 기존·보완 | feedCluster | 피드→클러스터 매핑. generation별 불변 적재와 후보 조회에 필요한 필드·인덱스 추가 |
-| 기존·보완 | userFeedAiModel | 사용자 선호 모델 등록. 기준 클러스터 모델인 feedAiModelId 연결 추가 |
-| 기존·보완 | userFeedCluster | 사용자 선호 p 저장. clusterId·generationId 추가, 기존 ratio·clusterRank 재사용 |
-| 신규·추천 데이터 | userProfileCluster | 사용자 포트폴리오 h 저장. p와 별도 의미이며 같은 클러스터 공간 사용 |
-| 신규·발행 | recommendAiGeneration | 함께 사용할 모델·p·h·피드 매핑과 정책·입력 시각을 묶는 발행 단위 |
-| 신규·활성 버전 | recommendAiHead | surface·실험별 활성 generation 포인터 |
-| 신규·조회 결과 | userRecommendList | 실제 첫 조회에서 백엔드가 선택한 ID·순서를 페이지 수명 동안 고정 |
+| feedAiModel | 인코더·전처리·중심점·K·clusterId 의미가 고정된 이미지 모델 등록 | 기존 구조 유지 |
+| userFeedAiModel | 사용자 관심을 계산하는 모델 등록 | 호환 feedAiModelId 추가 |
+| feedCluster | 신규·변경 피드를 모델별로 분류하고 현재 후보 공급 | feedCreatedAt·assetRevision 추가, 모델/피드 유일 키 |
+| userFeedCluster | 사용자 관심의 상위 M개 비중 | generationId·clusterId 추가, ratio·clusterRank 재사용 |
+| recommendAiGeneration | 완료된 관심 데이터의 출처·형식·검증·유효 기한 | 신규. surface·선택 정책과 독립 |
+| recommendAiHead | 현재 요청에 사용할 데이터와 선택 정책 지정 | 신규. surface·실험군별 generationId + servingPolicyVersion |
 
-앞서 제안한 `recFeedCluster`·`recUserPreference`·`recUserPortfolio`는 각각 `feedCluster`·`userFeedCluster`·`userProfileCluster`로 대체하며 중복 생성하지 않는다. recItem도 만들지 않는다. 별도 recUserDistribution 테이블은 초기 범위에서 제외하고 분포 상태는 아래 발행 manifest에서 검증한다.
+## 기존 스키마에 관한 근거
 
-위 신규 4개는 추천 데이터·발행·페이지 유지의 핵심 범위다. 실제 노출 피드백·실험·배치 복구를 위한 recEvent·recDelivery·recAssignment·recTask 등은 [기존 보조 모델 계획](mvp-design.md#추가-데이터-모델)에 남긴다. 이들을 이미 생성했거나 핵심 신규 4개만으로 전체 계측이 완성된 것으로 표시하지 않는다.
+2026-11-10 MySQL 8.4.9에서 기존 네 테이블의 SHOW CREATE TABLE·인덱스 메타데이터만 확인했다. 11월 11일에는 DB에 접속하지 않았다. 기존 PK·모델 ID는 signed INT, 엔진은 InnoDB, FK는 없었다. `userFeedCluster`에는 이미 `clusterRank INT`, `ratio DECIMAL(6,5)`가 있다. `feedCluster`의 `(feedAiModelId, feedId, clusterId)`, `(feedAiModelId, clusterId, feedId)`는 일반 인덱스이므로 모델별 피드 유일성을 보장하지 않는다.
 
-## 현재 DDL에서 확인한 사실 (2026-11-10)
+업무 행·중복 여부·실행 계획·성능은 확인하지 않았다. 신규 테이블이 제한된 계정의 메타데이터에 보이지 않았다는 사실만으로 부재를 단정하지 않는다. 기존 `feedRecommend`는 이름만 확인했고 SHOW CREATE 권한이 없어 내부 구조·재사용 가능 여부를 판단하지 않았다.
 
-- feedAiModel과 userFeedAiModel은 각각 ID·isActive·createdAt·title·content만 있다. 두 모델을 연결하는 컬럼은 없다. isActive는 enum 플래그이며 surface별 원자적 발행이나 활성 행 유일성을 보장하는 제약이 아니다.
-- feedCluster는 feedId·clusterId·feedAiModelId를 저장한다. `(feedAiModelId, feedId, clusterId)`와 `(feedAiModelId, clusterId, feedId)`는 일반 인덱스이며 UNIQUE가 아니다. feedClusterId는 매핑 행의 PK다.
-- userFeedCluster에는 userId·userFeedAiModelId·feedClusterId·clusterRank·ratio가 있고 `(userId, userFeedAiModelId, clusterRank)` 인덱스도 있다. ratio는 DECIMAL(6,5)다. generationId·clusterId는 없으며 FK 선언도 없다. feedClusterId의 실제 참조 의미는 reader/writer 확인 전 단정하지 않는다.
-- feedCluster.createdAt은 매핑 행의 기본 삽입 시각이다. 피드 게시 시각과 동일하다고 가정해 최신 피드 정렬에 사용하지 않는다.
+## 모델별 현재 피드 매핑
 
-## 기존 테이블 보완 계획
+`feedCluster`의 기존 PK와 컬럼·인덱스를 유지한다. 새 유일 키는 `(feedAiModelId, feedId)`, 후보 조회 인덱스는 `(feedAiModelId, clusterId, feedCreatedAt DESC, feedId DESC)`다. **기존 중복 및 reader/writer 호환 확인 후에만 적용한다.** SQL은 중복을 삭제하거나 임의로 대표 행을 고르지 않으며 중복이 있으면 UNIQUE 추가가 실패한다.
 
-### feedAiModel과 userFeedAiModel
+`feedCreatedAt`은 원천 게시 시각이며 매핑 삽입 시각인 기존 `createdAt`과 다르다. `assetRevision`은 실제 분류한 이미지 버전이다. 구 행은 두 필드를 모두 NULL로 보존하고 새 reader는 둘 다 준비되고 `0 <= clusterId < K`인 행만 사용한다. 새 writer는 둘을 함께 기록한다. 작성자·사진 URL·공개 상태는 제한된 feed ID를 원천에서 일괄 조회한다. ownerUserId 복사·작성자 인덱스는 이번에 추가하지 않는다.
 
-feedAiModel의 기존 등록 역할을 유지하고, feedAiModelId와 실제 encoder·centroids hash·clusterVersion·K의 고정 관계를 bundle manifest로 기록한다. 같은 ID의 클러스터 의미를 덮어쓰지 않는다. 중심점·K가 바뀌면 새 feedAiModelId를 등록한다. title·content 문자열을 파싱해 버전 계약을 대신하지 않는다.
+분류는 관심 배치와 독립적이다. `feedCluster.generationId`는 추가하지 않는다. 같은 모델의 매핑은 새 피드·이미지 수정에 따라 갱신되므로 같은 관심 generation에서도 후보가 달라질 수 있다. 모델 의미가 바뀌면 새 feedAiModelId를 사용한다.
 
-userFeedAiModel에는 `feedAiModelId`를 추가해 선호 모델이 사용하는 클러스터 공간을 연결한다. 기존 PK는 유지한다. 두 모델 ID의 숫자가 같다고 자동 연결하지 않으며 실제 학습·클러스터 artifact를 기준으로 관계를 채운다. 입력 feature schema·학습 모델 hash는 bundle로 추적한다. recommendAiGeneration에는 두 모델 ID를 함께 기록하고 `userFeedAiModel.feedAiModelId == recommendAiGeneration.feedAiModelId` 및 bundle 일치를 검사한다.
+늦게 완료된 구 이미지 작업이 최신 결과를 덮지 못하도록 원천 revision 검사와 매핑 쓰기를 동시성 제어로 연결해야 한다. 단순 SELECT 후 무조건 UPDATE는 충분하지 않다. 원천 변경 경로와 공유하는 잠금 또는 revision 조건부 갱신·작업 token을 확정하고, 조회 시에도 현재 revision과 일치하지 않는 매핑을 제외한다. 실제 원천 revision 규칙·writer 구현은 후속 작업이다.
 
-모델 등록 ID는 계산 방법의 버전이고 generationId는 같은 모델로도 반복 생성하는 데이터 snapshot이다. 두 개념을 하나로 합치지 않는다. 새 추천 경로의 활성 선택은 recommendAiHead로만 결정하며 기존 isActive 플래그를 별도 진실의 원천으로 읽지 않는다. 기존 서비스가 isActive를 사용한다면 REC-001·013에서 전환 호환성을 확인한다.
+## 사용자 top-M 관심 데이터
 
-### feedCluster
+`userFeedCluster`의 기존 PK·userId·userFeedAiModelId·ratio·clusterRank를 유지한다. 새 행은 generationId·clusterId를 기록하고 구 `feedClusterId`는 NULL로 둔다. 유일 키는 `(generationId, userId, clusterId)`와 `(generationId, userId, clusterRank)`다. 구 generationId=NULL 행은 새 reader와 섞지 않는다.
 
-기존 feedClusterId PK, feedId·clusterId·feedAiModelId·createdAt을 유지한다. 다음 필드는 새 경로를 위한 추가안이며 아직 DDL에 없다.
+형식 `top-m-renormalized-v1`의 계약:
 
-| 추가 필드 | 용도 |
-| --- | --- |
-| generationId | 같은 snapshot의 피드 매핑 선택. 새 writer의 행은 필수 |
-| ownerUserId | 작성자 제한·프로필 대표 피드 후보 조회용 원천 복사값 |
-| feedCreatedAt | 피드의 실제 게시 시각 복사값. 기존 createdAt과 구분 |
-| assetRevision | 분류에 사용한 이미지 revision. 현재 revision이 다르면 후보에서 제외 |
+- 전체 p는 불변 artifact에 보존한다. 양수 좌표를 원래 비중 내림차순, 동률 clusterId 오름차순으로 정렬하고 최대 storedM개를 선택한다.
+- 선택 전 질량 `retainedMass = sum(p[c])`와 전체 p의 위치·hash, 사용자별 ready/missing·예상 행 수는 검증 artifact에 남긴다.
+- DB `ratio = p[c] / retainedMass`이며 DECIMAL(18,15)로 저장한다. 좌표 중복 없음, 0 < ratio <= 1, 합계 오차 <= 1e-6, rank는 1부터 연속이다. 좌표는 0 이상 K 미만, 사용자당 행 수는 storedM 이하이다. 직렬화 후에도 이 조건을 검증한다.
+- storedM은 최대 보존 좌표 수이며 초기 후보값은 50이다. 양수 좌표가 적으면 더 적은 행을 저장한다. 정보가 없으면 missing으로 기록하며 사용자마다 균등 K행을 만들지 않는다.
+- top50 데이터로 top20 정책을 실행하면 상위 20개를 다시 정규화한다. 정책의 요구 M이 storedM보다 크면 해당 head 발행을 거절한다. 잘린 좌표를 원래 확률 0으로 해석하지 않는다.
 
-새 경로의 UNIQUE는 `(generationId, feedId)`다. 동일 generation·feed의 중복 분류는 허용하지 않는다. 조회 인덱스 후보는 `(generationId, clusterId, feedCreatedAt DESC, feedId DESC)`와 `(generationId, ownerUserId, clusterId, feedCreatedAt DESC, feedId DESC)`다. 실제 쿼리·인덱스는 REC-013·017에서 검증한다. owner·게시 시각·revision의 원천 컬럼과 변경 의미도 기존 코드로 확인한다.
+구 `feedClusterId`를 그대로 복사해 clusterId로 채우거나 구 ratio를 재정규화하는 데이터 변환은 포함하지 않는다. 새 데이터는 검증된 입력·모델로 생성한다. 현재 오프라인 `local-preference-v1` 검증기는 전체 p용이며 새 DB 형식 검증을 구현한 상태가 아니다.
 
-### userFeedCluster
+## Generation과 Head
 
-기존 PK·userId·userFeedAiModelId·createdAt·clusterRank·ratio를 유지하고 `generationId`, `clusterId`를 추가한다. 논리 weight는 기존 ratio, 논리 rank는 기존 clusterRank에 대응한다. ratio를 DECIMAL(18,15)로 넓혀 작은 비중의 반올림 오차를 줄인다. 새 행은 generationId·clusterId·양수 ratio·양수 clusterRank가 필수이며 분포 합은 1(오차 1e-6 이내)이다. UNIQUE `(generationId, userId, clusterId)`와 `(generationId, userId, clusterRank)`를 둔다. 기존 generationId=NULL 행의 값·PK는 보존한다.
+`recommendAiGeneration`은 generationId, 두 모델 ID, bundleId, clusterVersion·clusterK, featureSnapshotId, **storedM·preferenceFormatVersion**, inputManifest, validationManifestUri/Hash·validationResult, 상태·시각을 저장한다. surface·servingPolicyVersion은 넣지 않는다. 상세 전체 p·retained mass·예정 사용자·watermark·행 수·hash는 manifest가 가리키는 artifact에 보존하고 요청 경로에서 artifact를 읽지 않는다.
 
-새 p는 `(generationId → feedAiModelId, clusterId)`로 **클러스터 자체**를 가리킨다. feedClusterId를 clusterId로 이름만 바꾸거나 값을 그대로 복사하지 않는다. 특정 피드 매핑 행을 가리키는 구조로 선호 분포를 저장하지 않는다.
+`userFeedAiModel.feedAiModelId == generation.feedAiModelId`, 관심 행의 모델 ID 일치, 좌표·행 수·합계·missing 상태를 검증한 뒤 ready가 된다. 데이터는 발행 후 불변이다. SQL CHECK는 개별 행의 일부 조건만 검사하며 참조·집계·상태 전이·불변성을 보장하지 않는다.
 
-기존 feedClusterId는 호환 기간 동안 유지하되 nullable로 바꾸고 새 p writer는 null을 기록하는 방향을 택한다. 기존 값의 의미·참조를 확인한 뒤에만 구 경로 폐기·컬럼 제거를 검토한다. 기존 ratio가 있더라도 클러스터·모델 의미를 검증하지 않고 새 generation으로 자동 변환하지 않는다. PK 삽입 순서나 균등값으로 비중을 추정하지 않으며 새 분포는 확인된 모델·입력으로 재계산한다. 균등 prior가 필요하면 별도 버전 정책으로 명시한다.
+`recommendAiHead`의 PK는 `(surface, experimentKey, experimentArm)`, 값은 **generationId·servingPolicyVersion·revision·updatedAt**이다. 비실험은 default/control이다. 동일 관심 G11을 피드 A/top20, 피드 B/top50, 프로필/작성자 선택이 공유할 수 있다. 서로 다른 관심 모델이면 다른 generation을 가리켜도 된다.
 
-## 신규 핵심 테이블
+발행은 대상 generation 검증·잠금 후 `WHERE revision = expectedRevision` CAS로 generation과 정책을 함께 바꾸고 revision을 증가시킨다. 최초 published 전환과 head 갱신은 같은 트랜잭션이다. 이미 published인 generation을 다른 head에 연결해도 publishedAt·serveUntil은 갱신하지 않는다. 서로 다른 head는 독립적으로 전환할 수 있다. 모든 head와 실행 중 요청·rollback 보존을 확인하기 전 generation을 retired로 바꾸거나 정리하지 않는다.
 
-### userProfileCluster
+신선도는 기존 초기값을 유지한다. 필수 원천별 `completeThrough + 허용 지연(기본 24시간)`의 최솟값이 inputFreshUntil이며 `serveUntil = min(inputFreshUntil, 최초 publishedAt + 24시간)`이다. SQL에도 24시간 상한을 유지한다. 이는 측정된 보장이 아니라 현재 설계값이며, 변경 시 SQL·writer·reader 계약을 함께 수정한다. 만료된 generation은 fallback하며 rollback으로 시계를 초기화하지 않는다.
 
-논리 PK는 `(generationId, userId, clusterId)`이고 `weight`, `rank`를 저장한다. UNIQUE `(generationId, userId, rank)`, 역조회 인덱스 `(generationId, clusterId, weight DESC, userId)`를 둔다. p와 같은 generation·클러스터 공간을 사용하지만 값은 실제 작업물 집계로 만든다. portfolioVersion은 초기에는 generationId로 표현하며 별도 포트폴리오 모델 등록 테이블은 만들지 않는다. 포트폴리오가 없으면 행을 생성하지 않고 발행 manifest에 missing 사유를 남긴다.
+## 백엔드 조회·프로필·실험
 
-### recommendAiGeneration
+요청마다 안정적 실험 배정 → head와 generation을 한 번 읽기 → 모델·형식·정책·신선도 확인 → top-M 조회 → 같은 이미지 모델의 클러스터별 후보 제한 조회 → 현재 자격·revision 확인 → 선택·카드 조회 순서다. head를 요청 중 다시 읽어 버전을 섞지 않는다.
 
-주요 필드는 generationId PK, surface, feedAiModelId, userFeedAiModelId, bundleId, clusterVersion·clusterK, featureSnapshotId, servingPolicyVersion, inputManifest, validationManifestUri·validationManifestHash, 상태·검증 결과, publishedAt·inputFreshUntil·serveUntil이다.
+피드는 관심 비율에 따른 슬롯 배분과 작성자 상한을 적용한다. **프로필은 최종 피드 페이지를 중복 제거하는 것이 아니라, 제한된 후보 풀에서 작성자를 중복 제거한 뒤 사람 수 기준으로 선택한다.** 같은 사람이 여러 클러스터에 있더라도 한 번만 선택한다. 작성자의 게시 수를 사람 점수로 합산하지 않으며 관심 후보 중 유효한 작품을 대표 피드로 쓴다. 다작·최근 게시 편향과 후보 부족은 평가한다.
 
-같은 generation의 userFeedCluster는 지정한 userFeedAiModelId를, feedCluster는 지정한 feedAiModelId를 사용해야 한다. userProfileCluster는 generation의 클러스터 버전을 상속한다. feed generation은 p와 피드 매핑, profile generation은 viewer·candidate의 p/h와 대표 피드 매핑을 요구한다. 모델 ID·분포·매핑·정책을 함께 검증한 뒤 ready→published 전환한다.
+`userRecommendList` 없이 매 요청 선택하므로 페이지 순서·과거 후보 재현을 보장하지 않는다. 요청 내 중복은 제거하고 페이지 간 반복 억제 방식·기간·제외 개수 상한은 백엔드 계약 확정 항목으로 남긴다. 목록 제거는 실험 로그 제거가 아니다. 배정·request/delivery·실제 노출·행동에는 listId 없이도 generation, head revision, 정책, arm, fallback, typed target·순위·대표 피드를 연결해야 한다. 물리 저장 위치는 기존 로그 확인 후 결정하며 이번 SQL에는 추가하지 않는다.
 
-ready/missing·source·confidence·sourceCount·예상 rowCount는 사용자·분포 종류별 검증 manifest에 저장한다. manifest는 배치 artifact로 불변 저장하고 URI·hash로 연결하며 발행 전에 실제 DB 행과 대조한다. ready의 일부 행 누락·미처리 사용자를 missing으로 숨겨 발행하지 않는다. missing은 명시적 사유와 0행을 요구한다. **백엔드는 artifact를 읽지 않는다.** 검증 완료된 generation의 분포 행이 없으면 해당 방향을 결측으로 처리하고, 존재하는 분포의 생략 좌표만 0으로 본다. 부분 분포의 합계 오류는 fallback·오류 관측 대상으로 둔다. 발행 후 행은 수정하지 않는다.
+## 적용 순서와 현재 한계
 
-### recommendAiHead와 userRecommendList
+1. 실제 적용 이력·중복·기존 consumer·isActive·feedClusterId 사용처를 확인한다.
+2. 구 모델별 DELETE/replace와 generation을 모르는 reader를 전환·격리한다. 새 모델 ID만 쓰는 것으로 모든 구 reader의 혼합을 막는다고 가정하지 않는다.
+3. 중복 처리·revision 계약을 확정한 뒤 스키마를 적용하고, 새 형식 writer·발행 검증·백엔드를 연결한다. 기존 행을 추측해 보정하지 않는다.
+4. A/B 기록, 반복 억제, 자격 검사, 동시 갱신·rollback 및 실제 조회 비용을 검증한 뒤 전환한다.
 
-recommendAiHead는 `(surface, experimentKey, experimentArm)` PK와 generationId·revision을 갖고 CAS로 전환한다. 비실험은 default/control 경로다. 여러 isActive 플래그를 순서대로 바꾸는 방식으로 발행하지 않는다.
-
-userRecommendList는 listId PK, viewerId, surface, generationId, servingPolicyVersion, selectionContext, 배정 정보, typed target·순위·source·scoreMode·fallback 정책/사유, filterFingerprint, createdAt·expiresAt을 저장한다. 첫 요청에서만 후보 선택·정렬하며 다음 페이지는 이 순서를 따른다. generation 사용 목록의 만료는 `min(createdAt + 30분, generation.serveUntil)`이다.
-
-## 전환과 검증 순서
-
-1. **REC-001:** 제공된 DDL을 기준으로 기존 reader/writer·ORM, feedClusterId의 실제 의미, model isActive 사용처를 대조한다. 프로덕션 데이터 조회가 필요하면 기존 범위 승인 규칙을 따른다.
-2. **REC-004·012:** 기존 PK 보존·추가 컬럼·모델 관계·generation 제약·인덱스를 담은 migration을 작성한다. 전환기 legacy 행은 generationId가 null일 수 있지만 새 writer에는 필수다. 새 경로는 head가 지정한 generation만 조회하며 legacy 행과 혼합하지 않는다.
-3. **REC-005~007·012:** 원천과 확인된 artifact로 새 p/h·피드 매핑 artifact를 준비하고 분리된 fixture·검증 환경에서 writer를 확인한다. 공유 DB에는 다음 호환 전환을 완료하기 전 새 generation 행을 넣지 않는다. 구 데이터나 숫자 ID를 임의 변환하지 않는다.
-4. **REC-013:** 기존 reader를 generation 필터와 새 p 계약으로 전환하고 fixture·shadow로 검증한다. 공유 테이블의 구 reader가 modelId만으로 모든 행을 읽으면 여러 generation이 중복 반환되므로, 그 reader를 전환하거나 새 행을 배제하는 호환 필터를 준비하기 전에는 같은 테이블에 새 snapshot 행을 적재하지 않는다. 구 writer의 delete/replace도 새 행에 적용되지 않게 격리하거나 비활성화한다.
-5. **REC-012·017·018:** 호환 전환이 완료된 뒤 공유 DB의 미발행 generation에 적재하고 검증 후 head를 전환한다. 새 경로 전환·head rollback·백엔드 code rollback·기존 consumer 호환을 검증한다. 열린 목록·진행 중 요청·rollback 보존 범위가 끝나기 전 generation을 삭제하지 않는다. 구 컬럼·행 삭제는 사용처가 없음을 확인한 별도 정리 작업이다.
-
-현재 참조 snapshot의 `pipeline/user_cluster_affinity.py`는 userFeedCluster에 `(userId, feedAiModelId, clusterId)`를 INSERT하지만, 제공된 DDL은 `(userId, userFeedAiModelId, feedClusterId)`다. 참조 viewer의 SELECT도 같은 구 스키마를 가정한다. `upload_clusters.py --replace`와 batch_assign의 기존 갱신 경로도 generation을 모른다. 이 코드들은 현재 스키마·불변 발행 계약에 그대로 사용할 수 없으며 REC-005·012의 adapter를 새 계약에 맞춰 작성한다. 문서 작성 과정에서 이 코드나 DB는 변경하지 않았다.
+현재 변경은 SQL·문서뿐이다. 004는 기존 네 테이블의 미확장 스키마를 전제로 한 기록이다. 이전 변경안이 이미 적용됐다면 별도 diff·전환 SQL이 필요하며, 이번 파일에는 DROP이나 자동 역변환이 없다.
