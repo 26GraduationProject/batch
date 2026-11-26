@@ -1,13 +1,84 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Inpose · 추천 실험실</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inpose · 추천 실험실</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
 <body>
-<aside class="rail"><a class="brand" href="/">inpose<span> / lab</span></a><div class="rail-label">OFFLINE WORKSPACE</div><a class="nav active" href="#results">◈ &nbsp; 추천 비교</a><a class="nav" href="#distributions">▤ &nbsp; 분포 살펴보기</a><a class="nav" href="#provenance">↳ &nbsp; 입력 정보</a><div class="rail-bottom"><span class="dot"></span> 로컬 실행<br><small>데이터베이스 연결 없음</small></div></aside>
-<main><header><div class="eyebrow">RECOMMENDATION EXPLORER <span>01 / PROFILE</span></div><div class="heading"><div><h1>서로의 취향이 만나는 지점.</h1><p>같은 후보를 두 가지 기준으로 정렬하고, 추천 이유를 확인하세요.</p></div><span class="badge">합성 데이터 예시</span></div></header>
-<section class="controls"><label>추천을 받는 사용자<select id="viewer" aria-label="추천 사용자"></select></label><label>결과 개수<select id="limit" aria-label="결과 개수"><option value="6">6명</option><option value="12" selected>12명</option><option value="20">20명</option></select></label><button id="run">추천 실행 <span>↗</span></button><button id="download" class="secondary" disabled>결과 JSON 저장 ↓</button><div id="status" role="status" aria-live="polite">입력을 불러오는 중…</div></section>
-<div class="notice" id="mediaNotice">이 화면은 동작을 설명하기 위한 합성 예시입니다. 실제 모델 성능·추천 품질을 의미하지 않습니다.</div>
-<section class="metrics"><div><span>추천 후보</span><strong id="candidateCount">—</strong><small>두 방식이 공유하는 후보 집합</small></div><div><span>검색한 행</span><strong id="searchedRows">—</strong><small>최대 5,000행 · 후보 최대 500명</small></div><div><span>선호 없는 후보</span><strong id="missingP">—</strong><small>역방향 계산 시 순방향으로 대체</small></div><div><span>작업물 없는 후보</span><strong id="missingH">—</strong><small>지역·분야 조건으로 보충</small></div></section>
-<section id="distributions" class="distributions"><article><div class="section-title"><h2>내가 선호하는 작업 <span>p</span></h2><small>전체 분포</small></div><div id="preference" class="bars"></div></article><article><div class="section-title"><h2>내 작업물의 구성 <span>h</span></h2><small>유효 피드별 동일 비중</small></div><div id="portfolio" class="bars"></div></article></section>
-<section id="results"><div class="section-title result-title"><div><h2>프로필 추천 비교</h2><p>순방향은 내 선호와 상대 작업물, 양방향은 상대의 선호까지 함께 봅니다.<br>조건 기반 대체 후보는 분포 점수를 계산할 수 있는 후보 뒤에 배치합니다. 점수는 응답 확률이 아닙니다.</p></div><span id="candidateNote" class="pill">동일 후보 비교</span></div><div class="comparison"><article><div class="panel-heading"><span class="index">E2</span><div><h3>내 취향을 기준으로</h3><p>내 선호 · 상대 작업물</p></div></div><div id="forward" class="cards"></div></article><article><div class="panel-heading reciprocal-heading"><span class="index">E3</span><div><h3>서로의 취향을 함께</h3><p>√(순방향 × 역방향)</p></div></div><div id="reciprocal" class="cards"></div></article></div></section>
-<section class="feed-section"><div class="section-title"><h2>피드 추천</h2><small>같은 선호 분포 · 사진으로 비교</small></div><div id="feeds" class="feed-grid"></div></section>
-<footer id="provenance"><h2>재현 가능한 입력</h2><p id="inputSummary"></p><details><summary>입력 해시 · 정책 · 원본 결과 보기</summary><pre id="raw"></pre></details></footer>
-</main></body></html>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="인포즈 추천 실험실 홈">inpose<span>추천 실험실</span></a>
+      <nav aria-label="추천 실험실 메뉴">
+        <a href="#feed">피드 추천</a>
+        <a href="#results">프로필 비교</a>
+        <a href="#distributions">추천 근거</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <header class="heading">
+      <div>
+        <h1>피드·프로필 추천</h1>
+        <p>추천할 사용자를 고르고 피드와 작성자 후보를 확인하세요.</p>
+      </div>
+      <span class="badge">데이터 불러오는 중</span>
+    </header>
+
+    <section class="controls" aria-label="추천 실행 설정">
+      <label>추천을 받는 사용자<select id="viewer" aria-label="추천 사용자"></select></label>
+      <label>결과 개수<select id="limit" aria-label="결과 개수"><option value="6">6개</option><option value="12" selected>12개</option><option value="20">20개</option></select></label>
+      <button id="run" type="button">추천 실행</button>
+      <button id="download" class="secondary" type="button" disabled>결과 JSON 저장</button>
+      <div id="status" role="status" aria-live="polite">입력을 불러오는 중…</div>
+    </section>
+    <p class="notice" id="mediaNotice">입력 데이터 정보를 불러오는 중입니다.</p>
+
+    <section id="feed" class="feed-section">
+      <div class="section-title">
+        <div><h2>피드 추천</h2><p>사용자의 관심 비중에 따라 고른 작품과 작성자입니다.</p></div>
+      </div>
+      <div id="feeds" class="feed-grid"></div>
+    </section>
+
+    <section id="results">
+      <div class="section-title result-title">
+        <div><h2>프로필 추천 비교</h2><p>같은 후보를 내 취향과 서로의 취향으로 각각 정렬합니다.</p></div>
+        <span id="candidateNote" class="pill">동일 후보 비교</span>
+      </div>
+      <div class="comparison">
+        <article>
+          <header class="panel-heading"><div><h3>내 취향을 기준으로</h3><p>내 선호와 상대 작업물을 비교</p></div></header>
+          <div id="forward" class="cards"></div>
+        </article>
+        <article>
+          <header class="panel-heading reciprocal-heading"><div><h3>서로의 취향을 함께</h3><p>순방향·역방향 점수의 기하평균</p></div></header>
+          <div id="reciprocal" class="cards"></div>
+        </article>
+      </div>
+    </section>
+
+    <section id="distributions">
+      <div class="section-title"><h2>추천 근거</h2></div>
+      <div class="metrics">
+        <div><span>추천 후보</span><strong id="candidateCount">—</strong><small>두 방식이 공유하는 후보</small></div>
+        <div><span>검색한 행</span><strong id="searchedRows">—</strong><small>최대 5,000행 · 후보 최대 500명</small></div>
+        <div><span>선호 없는 후보</span><strong id="missingP">—</strong><small>역방향 계산 시 순방향으로 대체</small></div>
+        <div><span>작업물 없는 후보</span><strong id="missingH">—</strong><small>지역·분야 조건으로 보충</small></div>
+      </div>
+      <div class="distributions">
+        <article><div class="section-title"><h3>내가 선호하는 작업</h3><small>관심 비중</small></div><div id="preference" class="bars"></div></article>
+        <article><div class="section-title"><h3>내 작업물의 구성</h3><small>유효 피드별 동일 비중</small></div><div id="portfolio" class="bars"></div></article>
+      </div>
+    </section>
+
+    <footer id="provenance">
+      <h2>실행 정보</h2>
+      <p id="inputSummary"></p>
+      <details><summary>입력 해시 · 정책 · 원본 결과 보기</summary><pre id="raw"></pre></details>
+    </footer>
+  </main>
+</body>
+</html>
