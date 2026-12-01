@@ -1,6 +1,6 @@
 # 모델 3 사용자 관심 top-10 초기 적재 기록
 
-2026-12-01에 서버 캐시로 사용자별 관심 클러스터를 계산해 운영 MySQL에 **428,760행, 42,876명**을 적재했다. 대상은 `userFeedAiModelId=3`, `feedAiModelId=3`, 세대 `model3-top10-pilot-20261201-v1`이다. 최종 상태는 `isActive=false`, `status=building`, 추천 헤드 0개다. 저장한 것은 사용자별 클러스터·순위·비중이다. 추천 피드 목록의 발행은 별도 단계다.
+2026-12-01에 서버 캐시로 사용자별 관심 클러스터를 계산해 운영 MySQL에 **428,760행, 42,876명**을 적재했다. 대상은 `userFeedAiModelId=3`, `feedAiModelId=3`, 세대 `model3-top10-pilot-20261201-v1`이다. 초기 적재 직후 상태는 `isActive=false`, `status=building`, 추천 헤드 0개다. 저장한 것은 사용자별 클러스터·순위·비중이다. 추천 피드 목록의 발행은 별도 단계다.
 
 ## 1. 증분과 피드 매핑 확인
 
@@ -67,4 +67,4 @@ MySQL 인스턴스 전체 카운터에는 같은 시간대의 운영 트래픽�
 | `reviewed-top10-continuation.sql` | `194da7fc9646e92ff3c69b1a09f14540bcaaf5d233231372adc91a092b3578e2` |
 | `production-continuation-metrics.jsonl` | `6c722d460dbbb9c6b9cfc79eeb75ff1da01bb55181023394841c7e1b7d5eca74` |
 
-현재 확인 범위는 초기 관심 분포의 저장까지다. 서비스에 반영하기 전에는 입력의 최신성, 신규·이미지 변경 피드의 매핑, 증분 수집과 배치 스케줄, 추천 읽기 연동과 운영 지연을 별도로 검증해야 한다.
+후속 이벤트 수집, 피드 임베딩 계산, 비활성 세대 갱신은 [모델 3 이벤트 반영과 운영 적재 기록](model3-event-rebase-2026-12-01.md)에 있다.
